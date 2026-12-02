@@ -40,6 +40,7 @@ interface SidebarMenuProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
   onLogout: () => void;
+  atestadosPendentesCount?: number;
 }
 
 interface MenuItem {
@@ -63,6 +64,7 @@ const SEC_COLABORADOR: MenuItem[] = [
 
 const SEC_RH: MenuItem[] = [
   { id: 'rh-ao-vivo', label: 'Marcações do dia (Ao vivo)', icon: Radio },
+  { id: 'rh-atestados', label: 'Atestados & Justificativas', icon: Paperclip },
   { id: 'rh-fechamento', label: 'Fechamento', icon: CheckSquare },
   { id: 'rh-relatorio', label: 'Relatório', icon: FileText },
   { id: 'rh-retribuicao', label: 'Retribuição', icon: PieChart },
@@ -88,6 +90,7 @@ interface SidebarNavContentProps {
   onToggleDarkMode: () => void;
   onLogout: () => void;
   showCloseButton: boolean;
+  atestadosPendentesCount?: number;
 }
 
 const SidebarNavContent: React.FC<SidebarNavContentProps> = ({
@@ -100,6 +103,7 @@ const SidebarNavContent: React.FC<SidebarNavContentProps> = ({
   onToggleDarkMode,
   onLogout,
   showCloseButton,
+  atestadosPendentesCount = 0,
 }) => {
   const isGestor = temPermissaoGestao(colaborador.funcao);
 
@@ -132,6 +136,18 @@ const SidebarNavContent: React.FC<SidebarNavContentProps> = ({
                 <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                   <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                </span>
+              )}
+              {item.id === 'rh-atestados' && atestadosPendentesCount > 0 && (
+                <span
+                  className={`inline-flex items-center justify-center min-w-[20px] h-[20px] px-1.5 rounded-full text-[10px] font-mono tabular-nums font-bold shrink-0 ${
+                    active
+                      ? 'bg-white text-[#DC2626]'
+                      : 'bg-[#DC2626] text-white'
+                  }`}
+                  aria-label={`${atestadosPendentesCount} pendentes`}
+                >
+                  {atestadosPendentesCount}
                 </span>
               )}
             </button>
@@ -231,6 +247,7 @@ export const DesktopSidebar: React.FC<Omit<SidebarMenuProps, 'isOpen' | 'onClose
   darkMode,
   onToggleDarkMode,
   onLogout,
+  atestadosPendentesCount = 0,
 }) => {
   return (
     <aside className="hidden lg:flex lg:flex-col lg:w-[260px] lg:shrink-0 lg:sticky lg:top-0 lg:h-screen bg-[#09090B] text-zinc-100 border-r border-zinc-800 no-print">
@@ -242,6 +259,7 @@ export const DesktopSidebar: React.FC<Omit<SidebarMenuProps, 'isOpen' | 'onClose
         onToggleDarkMode={onToggleDarkMode}
         onLogout={onLogout}
         showCloseButton={false}
+        atestadosPendentesCount={atestadosPendentesCount}
       />
     </aside>
   );
@@ -256,6 +274,7 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({
   darkMode,
   onToggleDarkMode,
   onLogout,
+  atestadosPendentesCount = 0,
 }) => {
   if (!isOpen) return null;
 
@@ -280,6 +299,7 @@ export const SidebarMenu: React.FC<SidebarMenuProps> = ({
           onToggleDarkMode={onToggleDarkMode}
           onLogout={onLogout}
           showCloseButton={true}
+          atestadosPendentesCount={atestadosPendentesCount}
         />
       </aside>
     </div>

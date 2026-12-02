@@ -925,10 +925,18 @@ export const cloudSync = {
     throwIfError(error, 'Erro ao enviar atestado/justificativa');
   },
 
-  async updateAtestadoStatus(id: string, status: StatusAtestado): Promise<void> {
+  async updateAtestadoStatus(
+    id: string,
+    status: StatusAtestado,
+    observacaoRh?: string
+  ): Promise<void> {
+    const payload: Record<string, unknown> = { status };
+    if (observacaoRh !== undefined) {
+      payload.observacao_rh = observacaoRh;
+    }
     const { error } = await supabase
       .from('atestados')
-      .update({ status })
+      .update(payload)
       .eq('id', id);
     throwIfError(error, 'Erro ao atualizar status do atestado');
   },
@@ -938,6 +946,14 @@ export const cloudSync = {
       .from('ajustes_escala')
       .upsert(ajusteToRow(ajuste), { onConflict: 'colaborador_id,data' });
     throwIfError(error, 'Erro ao salvar ajuste de escala');
+  },
+
+  async upsertAjustesBatch(ajustesList: AjusteEscala[]): Promise<void> {
+    if (ajustesList.length === 0) return;
+    const { error } = await supabase
+      .from('ajustes_escala')
+      .upsert(ajustesList.map(ajusteToRow), { onConflict: 'colaborador_id,data' });
+    throwIfError(error, 'Erro ao registar abono automático na escala');
   },
 
   async deleteAjuste(id: string): Promise<void> {

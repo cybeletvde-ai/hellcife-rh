@@ -15,6 +15,7 @@ export type MenuRoute =
   | 'minhas-ferias'
   | 'informacoes'
   | 'rh-ao-vivo'
+  | 'rh-atestados'
   | 'rh-fechamento'
   | 'rh-relatorio'
   | 'rh-retribuicao'

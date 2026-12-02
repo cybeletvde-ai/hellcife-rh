@@ -38,6 +38,7 @@ import { BancoHorasView, HorasExtrasView } from './components/views/ExtrasBancoV
 import { HoleriteView } from './components/views/HoleriteView';
 import { AtestadosView, InformacoesView } from './components/views/AtestadosInfoView';
 import { FechamentoView, RelatorioView, RetribuicaoView } from './components/views/RHViews';
+import { RHAtestadosView } from './components/views/RHAtestadosView';
 import { ConfiguracaoHoleriteView } from './components/views/ConfiguracaoHoleriteView';
 import { ProgramacaoFeriasView } from './components/views/ProgramacaoFeriasView';
 import { MinhasFeriasView } from './components/views/MinhasFeriasView';
@@ -61,6 +62,7 @@ const ROTAS_VALIDAS: MenuRoute[] = [
   'minhas-ferias',
   'informacoes',
   'rh-ao-vivo',
+  'rh-atestados',
   'rh-fechamento',
   'rh-relatorio',
   'rh-retribuicao',
@@ -358,9 +360,82 @@ export default function App() {
   };
 
   const handleAtualizarAtestado = async (id: string, status: StatusAtestado): Promise<boolean> => {
-    const ok = await executarGravacao(() => cloudSync.updateAtestadoStatus(id, status));
+    const atestadoAlvo = atestados.find((a) => a.id === id);
+    const observacaoRh =
+      status === 'Aprovado'
+        ? `Aprovado e abonado por ${colaboradorAtual?.nome || 'RH'}`
+        : status === 'Recusado'
+          ? `Rejeitado por ${colaboradorAtual?.nome || 'RH'}`
+          : undefined;
+
+    const ok = await executarGravacao(() =>
+      cloudSync.updateAtestadoStatus(id, status, observacaoRh)
+    );
     if (!ok) return false;
-    setAtestados((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
+
+    setAtestados((prev) =>
+      prev.map((a) => (a.id === id ? { ...a, status, observacaoRh } : a))
+    );
+
+    if (status === 'Aprovado' && atestadoAlvo) {
+      const start = atestadoAlvo.dataInicio;
+      const end =
+        atestadoAlvo.dataFim && atestadoAlvo.dataFim >= start ? atestadoAlvo.dataFim : start;
+      const [sy, sm, sd] = start.split('-').map((n) => parseInt(n, 10));
+      const [ey, em, ed] = end.split('-').map((n) => parseInt(n, 10));
+
+      const datasPeriodo: string[] = [];
+      if (sy && sm && sd && ey && em && ed) {
+        const cur = new Date(sy, sm - 1, sd);
+        const limit = new Date(ey, em - 1, ed);
+        let safety = 0;
+        while (cur <= limit && safety < 60) {
+          const y = cur.getFullYear();
+          const m = String(cur.getMonth() + 1).padStart(2, '0');
+          const d = String(cur.getDate()).padStart(2, '0');
+          datasPeriodo.push(`${y}-${m}-${d}`);
+          cur.setDate(cur.getDate() + 1);
+          safety += 1;
+        }
+      }
+      if (datasPeriodo.length === 0 && start) {
+        datasPeriodo.push(start);
+      }
+
+      const motivoAbono =
+        atestadoAlvo.tipo === 'Atestado Médico'
+          ? `Abono automático · Atestado Médico aprovado (${colaboradorAtual?.nome || 'RH'})`
+          : `Abono automático · Justificativa de Atraso aprovada (${
+              atestadoAlvo.minutosAbonados ? `${atestadoAlvo.minutosAbonados} min · ` : ''
+            }${colaboradorAtual?.nome || 'RH'})`;
+
+      const novosAjustes: AjusteEscala[] = datasPeriodo.map((data) => {
+        const existente = ajustes.find(
+          (a) => a.colaboradorId === atestadoAlvo.colaboradorId && a.data === data
+        );
+        return {
+          id: existente?.id || `aj-abono-${atestadoAlvo.id}-${data}`,
+          colaboradorId: atestadoAlvo.colaboradorId,
+          data,
+          tipo: 'normal',
+          motivo: motivoAbono,
+        };
+      });
+
+      const okAjuste = await executarGravacao(() =>
+        cloudSync.upsertAjustesBatch(novosAjustes)
+      );
+      if (okAjuste && novosAjustes.length > 0) {
+        setAjustes((prev) => {
+          const datasSet = new Set(novosAjustes.map((a) => `${a.colaboradorId}__${a.data}`));
+          const restantes = prev.filter(
+            (a) => !datasSet.has(`${a.colaboradorId}__${a.data}`)
+          );
+          return [...restantes, ...novosAjustes];
+        });
+      }
+    }
+
     return true;
   };
 
@@ -609,6 +684,7 @@ export default function App() {
   }
 
   const isGestor = isGestorAtual;
+  const atestadosPendentesCount = atestados.filter((a) => a.status === 'Pendente').length;
 
   const rotaSegura: MenuRoute =
     !isGestor && isRotaRestrita(activeRoute) ? 'ponto' : activeRoute;
@@ -623,6 +699,7 @@ export default function App() {
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((v) => !v)}
         onLogout={handleLogout}
+        atestadosPendentesCount={atestadosPendentesCount}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -827,6 +904,15 @@ export default function App() {
           />
         )}
 
+        {rotaSegura === 'rh-atestados' && isGestor && (
+          <RHAtestadosView
+            colaboradorAtual={colaboradorAtual}
+            colaboradores={colaboradores}
+            atestados={atestados}
+            onAtualizarAtestado={handleAtualizarAtestado}
+          />
+        )}
+
         {rotaSegura === 'rh-fechamento' && isGestor && (
           <FechamentoView
             colaboradorAtual={colaboradorAtual}
@@ -956,6 +1042,7 @@ export default function App() {
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((v) => !v)}
         onLogout={handleLogout}
+        atestadosPendentesCount={atestadosPendentesCount}
       />
 
       {bannerErroSupabase}

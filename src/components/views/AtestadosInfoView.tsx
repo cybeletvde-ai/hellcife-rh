@@ -205,7 +205,7 @@ export const AtestadosView: React.FC<AtestadosViewProps> = ({
                           : 'text-amber-600'
                     }`}
                   >
-                    {a.status}
+                    {a.status === 'Recusado' ? 'Rejeitado' : a.status}
                   </span>
                 </div>
                 <div className="text-[11px] text-zinc-500 dark:text-zinc-400">

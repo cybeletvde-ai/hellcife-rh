@@ -295,15 +295,15 @@ export const FechamentoView: React.FC<FechamentoViewProps> = ({
                       className="py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Check className="w-3.5 h-3.5" />
-                      <span>Aprovar</span>
+                      <span>Aprovar e Abonar</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onAtualizarAtestado(at.id, 'Recusado')}
-                      className="py-1.5 px-2 rounded-lg bg-zinc-200 dark:bg-zinc-800 hover:bg-red-600 hover:text-white text-[#111827] dark:text-zinc-200 font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                      className="py-1.5 px-2 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
-                      <span>Recusar</span>
+                      <span>Rejeitar</span>
                     </button>
                   </div>
                 </div>
