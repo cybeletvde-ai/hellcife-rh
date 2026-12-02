@@ -11,6 +11,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   X,
 } from 'lucide-react';
 import {
@@ -42,6 +43,10 @@ import {
 } from '../../utils/cltCalculations';
 import { SelfieCaptureModal } from '../SelfieCaptureModal';
 import { MapaIndividualColaboradorLeaflet } from '../MapaIndividualColaboradorLeaflet';
+import {
+  cadastrarBiometriaDispositivo,
+  verificarBiometriaDispositivo,
+} from '../../utils/webauthnBiometria';
 
 interface PontoViewProps {
   colaborador: Colaborador;
@@ -54,6 +59,14 @@ interface PontoViewProps {
   config: ConfiguracaoEmpresa;
   ferias?: FeriasProgramacao[];
   onRegistrarPonto: (registro: RegistroPonto) => Promise<RegistroPonto | null>;
+  onAtualizarBiometria?: (
+    colaboradorId: string,
+    payload: {
+      credentialId: string;
+      dispositivo: string;
+      ativadaEm: string;
+    } | null
+  ) => Promise<boolean>;
 }
 
 const ORDEM_MARCACOES: { tipo: TipoMarcacao; sigla: 'E1' | 'S1' | 'E2' | 'S2'; label: string }[] = [
@@ -74,6 +87,7 @@ export const PontoView: React.FC<PontoViewProps> = ({
   config,
   ferias = [],
   onRegistrarPonto,
+  onAtualizarBiometria,
 }) => {
   const [selfieVisualizacao, setSelfieVisualizacao] = useState<{
     label: string;
@@ -98,6 +112,12 @@ export const PontoView: React.FC<PontoViewProps> = ({
   const [selfieModalAberto, setSelfieModalAberto] = useState(false);
   const [registrando, setRegistrando] = useState(false);
   const [comprovanteAtivo, setComprovanteAtivo] = useState<RegistroPonto | null>(null);
+  const [ativandoBiometria, setAtivandoBiometria] = useState(false);
+  const [biometriaFeedback, setBiometriaFeedback] = useState<{
+    tipo: 'sucesso' | 'aviso';
+    texto: string;
+  } | null>(null);
+  const [fallbackBiometria, setFallbackBiometria] = useState<{ motivo: string } | null>(null);
 
   // Sincronização contínua do relógio oficial America/Recife (imune ao relógio do telemóvel)
   useEffect(() => {
@@ -342,13 +362,106 @@ export const PontoView: React.FC<PontoViewProps> = ({
   });
 
   const gpsBloqueado = gpsStatus !== 'verificada';
+  const temBiometriaCadastrada = Boolean(colaborador.biometriaCredentialId);
+
+  const gravarRegistroPonto = async (opts: {
+    selfieDataUrl?: string;
+    metodoAutenticacao: string;
+  }): Promise<boolean> => {
+    if (!proximaMarcacao || gpsStatus !== 'verificada') return false;
+    const oficial = await fetchOfficialRecifeClock();
+    const unidadePunch: Unidade =
+      colaborador.lotacao === 'Ambas' ? unidadeGps : colaborador.lotacao;
+    const empresaPunch = getDadosEmpresaUnidade(config, unidadePunch);
+    const nsr = Math.floor(oficial.dateObj.getTime() / 1000) % 1000000;
+    const payload = `${nsr}|${empresaPunch.cnpj || config.cnpj}|${colaborador.id}|${oficial.data}|${oficial.hora}|${unidadePunch}|${proximaMarcacao.tipo}|GPS:${coords?.lat.toFixed(5)},${coords?.lng.toFixed(5)}|${opts.metodoAutenticacao}`;
+    const hashComprovante = await sha256Hex(payload);
+
+    const novo: RegistroPonto = {
+      id: `pt-${Date.now()}`,
+      nsr,
+      colaboradorId: colaborador.id,
+      unidade: unidadePunch,
+      data: oficial.data,
+      hora: oficial.hora,
+      timestamp: oficial.iso,
+      tipo: proximaMarcacao.tipo,
+      latitude: coords?.lat ?? null,
+      longitude: coords?.lng ?? null,
+      distanciaMetros: distancia,
+      localizacaoVerificada: true,
+      selfieDataUrl: opts.selfieDataUrl,
+      origemRegistro: 'colaborador_gps',
+      metodoAutenticacao: opts.metodoAutenticacao,
+      hashComprovante,
+    };
+
+    const gravado = await onRegistrarPonto(novo);
+    if (gravado) {
+      setSelfieModalAberto(false);
+      setFallbackBiometria(null);
+      setComprovanteAtivo(gravado);
+      return true;
+    }
+    return false;
+  };
+
+  const handleAtivarBiometriaDispositivo = async () => {
+    if (ativandoBiometria) return;
+    setAtivandoBiometria(true);
+    setBiometriaFeedback(null);
+    try {
+      const res = await cadastrarBiometriaDispositivo(colaborador);
+      if (!res.ok) {
+        setBiometriaFeedback({ tipo: 'aviso', texto: res.erro });
+        return;
+      }
+
+      if (onAtualizarBiometria) {
+        const salvo = await onAtualizarBiometria(colaborador.id, res.data);
+        if (!salvo) {
+          setBiometriaFeedback({
+            tipo: 'aviso',
+            texto:
+              'Biometria lida, mas houve erro ao salvar no Supabase. Execute a atualização do SQL ou tente novamente.',
+          });
+          return;
+        }
+      }
+
+      setBiometriaFeedback({
+        tipo: 'sucesso',
+        texto: `Digital / Face ID ativado neste aparelho (${res.data.dispositivo}).`,
+      });
+    } finally {
+      setAtivandoBiometria(false);
+    }
+  };
 
   const handleIniciarBatida = async () => {
     if (!proximaMarcacao || registrando || gpsBloqueado) return;
     setRegistrando(true);
+    setFallbackBiometria(null);
     try {
+      // 1. Valida GPS obrigatório da loja primeiro
       const aindaDentro = await verificarGPS(true);
       if (!aindaDentro) return;
+
+      // 2. Fluxo inteligente: Biometria nativa se vinculada, senão Modo Tradicional
+      if (colaborador.biometriaCredentialId) {
+        const resBio = await verificarBiometriaDispositivo(colaborador.biometriaCredentialId);
+        if (resBio.ok) {
+          await gravarRegistroPonto({
+            metodoAutenticacao: 'Biometria (Digital/Face ID) + GPS',
+          });
+          return;
+        }
+        // Falhou ou cancelou: oferece imediatamente botão "Usar Modo Tradicional (Selfie/OK)"
+        setFallbackBiometria({ motivo: resBio.erro });
+        return;
+      }
+
+      // Fluxo tradicional (GPS + Selfie/OK)
       setSelfieModalAberto(true);
     } finally {
       setRegistrando(false);
@@ -359,37 +472,10 @@ export const PontoView: React.FC<PontoViewProps> = ({
     if (!proximaMarcacao || registrando || gpsStatus !== 'verificada') return;
     setRegistrando(true);
     try {
-      const oficial = await fetchOfficialRecifeClock();
-      const unidadePunch: Unidade =
-        colaborador.lotacao === 'Ambas' ? unidadeGps : colaborador.lotacao;
-      const empresaPunch = getDadosEmpresaUnidade(config, unidadePunch);
-      const nsr = Math.floor(oficial.dateObj.getTime() / 1000) % 1000000;
-      const payload = `${nsr}|${empresaPunch.cnpj || config.cnpj}|${colaborador.id}|${oficial.data}|${oficial.hora}|${unidadePunch}|${proximaMarcacao.tipo}|GPS:${coords?.lat.toFixed(5)},${coords?.lng.toFixed(5)}`;
-      const hashComprovante = await sha256Hex(payload);
-
-      const novo: RegistroPonto = {
-        id: `pt-${Date.now()}`,
-        nsr,
-        colaboradorId: colaborador.id,
-        unidade: unidadePunch,
-        data: oficial.data,
-        hora: oficial.hora,
-        timestamp: oficial.iso,
-        tipo: proximaMarcacao.tipo,
-        latitude: coords?.lat ?? null,
-        longitude: coords?.lng ?? null,
-        distanciaMetros: distancia,
-        localizacaoVerificada: true,
+      await gravarRegistroPonto({
         selfieDataUrl,
-        origemRegistro: 'colaborador_gps',
-        hashComprovante,
-      };
-
-      const gravado = await onRegistrarPonto(novo);
-      if (gravado) {
-        setSelfieModalAberto(false);
-        setComprovanteAtivo(gravado);
-      }
+        metodoAutenticacao: 'Modo Tradicional (GPS + Selfie)',
+      });
     } finally {
       setRegistrando(false);
     }
@@ -471,7 +557,7 @@ export const PontoView: React.FC<PontoViewProps> = ({
           </div>
         )}
 
-        {/* Botão Principal REGISTRAR PONTO (Bloqueado fora do GPS) */}
+        {/* Botão Principal REGISTRAR PONTO (Bloqueado fora do GPS; nunca bloqueado por falta de biometria) */}
         {proximaMarcacao ? (
           <button
             type="button"
@@ -504,7 +590,89 @@ export const PontoView: React.FC<PontoViewProps> = ({
             <span>Todas as marcações de hoje foram registradas</span>
           </div>
         )}
+
+        {/* Indicador discreto do modo de autenticação ativo */}
+        <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span className="inline-flex items-center gap-1 truncate">
+            {temBiometriaCadastrada ? (
+              <>
+                <Fingerprint className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span className="truncate">
+                  Biometria ativa ({colaborador.biometriaDispositivo || 'Aparelho vinculado'})
+                </span>
+              </>
+            ) : (
+              <>
+                <Camera className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                <span className="truncate">Modo Tradicional ativo (GPS + Selfie/OK)</span>
+              </>
+            )}
+          </span>
+        </div>
       </section>
+
+      {/* Cartão Discreto e Opcional de Vinculação Biométrica (apenas se ainda não vinculada) */}
+      {!temBiometriaCadastrada && (
+        <section className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 shadow-sm border border-zinc-200/80 dark:border-zinc-800 space-y-2">
+          <div className="flex items-start justify-between gap-2.5">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center shrink-0">
+                <Fingerprint className="w-4 h-4 text-[#DC2626]" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-xs font-bold text-[#111827] dark:text-white">
+                  Deseja agilizar com Digital ou Face ID? (Opcional)
+                </h2>
+                <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">
+                  Vincule a biometria deste telemóvel para confirmar o ponto em 1 toque, ou continue usando normalmente o modo tradicional (GPS + Selfie).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {biometriaFeedback && (
+            <div
+              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium ${
+                biometriaFeedback.tipo === 'sucesso'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300'
+              }`}
+            >
+              {biometriaFeedback.texto}
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={ativandoBiometria}
+            onClick={() => void handleAtivarBiometriaDispositivo()}
+            className="w-full py-2 px-3 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-[#DC2626] hover:text-[#DC2626] dark:hover:text-red-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <Smartphone className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {ativandoBiometria
+                ? 'Aguardando leitura biométrica...'
+                : 'Ativar Digital / Face ID deste Telemóvel'}
+            </span>
+          </button>
+        </section>
+      )}
+
+      {temBiometriaCadastrada && biometriaFeedback?.tipo === 'sucesso' && (
+        <div className="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-medium flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{biometriaFeedback.texto}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setBiometriaFeedback(null)}
+            className="p-0.5 rounded hover:bg-emerald-100 dark:hover:bg-emerald-900 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Visão Individual Exclusiva: Minhas Marcações e Localização Hoje */}
       <section className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 md:p-4 shadow-sm border border-zinc-200/80 dark:border-zinc-800 space-y-3">
@@ -577,6 +745,7 @@ export const PontoView: React.FC<PontoViewProps> = ({
                           : reg.localizacaoVerificada
                             ? `GPS ${reg.distanciaMetros ?? 0}m`
                             : 'GPS fora do perímetro'}
+                        {reg.metodoAutenticacao ? ` · ${reg.metodoAutenticacao}` : ''}
                       </div>
                     ) : (
                       <div className="text-[11px] text-zinc-400 dark:text-zinc-500">
@@ -695,7 +864,69 @@ export const PontoView: React.FC<PontoViewProps> = ({
         </div>
       </section>
 
-      {/* Modal Obrigatório de Selfie Antifraude */}
+      {/* Modal de Fallback Imediato caso a Biometria falhe ou seja cancelada */}
+      {fallbackBiometria && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 no-print"
+          onClick={() => setFallbackBiometria(null)}
+        >
+          <div
+            className="w-full max-w-[390px] rounded-xl bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 p-4 shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Fingerprint className="w-4 h-4 text-[#DC2626] shrink-0" />
+                <h3 className="text-sm font-bold truncate">Confirmação Biométrica</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFallbackBiometria(null)}
+                className="p-1 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                aria-label="Fechar"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300">
+              {fallbackBiometria.motivo}
+            </div>
+
+            <p className="text-xs text-zinc-600 dark:text-zinc-300 leading-relaxed">
+              Você pode tentar novamente a leitura biométrica ou concluir o registo agora mesmo pelo modo tradicional com selfie.
+            </p>
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setFallbackBiometria(null);
+                  setSelfieModalAberto(true);
+                }}
+                className="w-full py-2.5 px-3 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Camera className="w-4 h-4 shrink-0" />
+                <span>Usar Modo Tradicional (Selfie/OK)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFallbackBiometria(null);
+                  void handleIniciarBatida();
+                }}
+                className="w-full py-2 px-3 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Fingerprint className="w-3.5 h-3.5 shrink-0" />
+                <span>Tentar Digital / Face ID Novamente</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Obrigatório de Selfie Antifraude (Modo Tradicional) */}
       <SelfieCaptureModal
         isOpen={selfieModalAberto}
         unidade={colaborador.lotacao === 'Ambas' ? unidadeGps : colaborador.lotacao}
@@ -810,6 +1041,12 @@ export const PontoView: React.FC<PontoViewProps> = ({
                     <span className="text-zinc-500">Tipo:</span>{' '}
                     {ORDEM_MARCACOES.find((m) => m.tipo === comprovanteAtivo.tipo)?.label}
                   </div>
+                  {comprovanteAtivo.metodoAutenticacao && (
+                    <div>
+                      <span className="text-zinc-500">Autenticação:</span>{' '}
+                      {comprovanteAtivo.metodoAutenticacao}
+                    </div>
+                  )}
                   <div>
                     <span className="text-zinc-500">GPS:</span>{' '}
                     {comprovanteAtivo.latitude !== null

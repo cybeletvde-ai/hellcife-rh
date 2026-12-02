@@ -5,8 +5,10 @@ import {
   Clock,
   Copy,
   Edit3,
+  Fingerprint,
   MapPin,
   Plus,
+  RotateCcw,
   Trash2,
   Upload,
   UserCheck,
@@ -42,6 +44,7 @@ interface ColaboradoresCrudProps {
   jornadas: JornadaTemplate[];
   onSalvarColaborador: (colab: Colaborador) => Promise<boolean>;
   onAlternarAtivo: (id: string) => Promise<boolean>;
+  onRedefinirBiometria?: (id: string) => Promise<boolean>;
 }
 
 export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
@@ -49,7 +52,9 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
   jornadas,
   onSalvarColaborador,
   onAlternarAtivo,
+  onRedefinirBiometria,
 }) => {
+  const [redefinindoBioId, setRedefinindoBioId] = useState<string | null>(null);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [formAberto, setFormAberto] = useState(false);
 
@@ -223,6 +228,9 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
       vtDiario: vtParsed,
       jornadaId: existente?.jornadaId || jornadaDerivada,
       gradeSemanal: cloneGradeSemanal(gradeSemanal),
+      biometriaCredentialId: existente?.biometriaCredentialId,
+      biometriaDispositivo: existente?.biometriaDispositivo,
+      biometriaAtivadaEm: existente?.biometriaAtivadaEm,
       ativo: existente ? existente.ativo : true,
       criadoEm: existente?.criadoEm || new Date().toISOString(),
     };
@@ -586,6 +594,46 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
                     <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
                       Adm: {formatDateBR(c.dataAdmissao)} · {formatBRL(c.salarioBase)}
                       {minSem !== null ? ` · ${formatMinutesToHHMM(minSem)}/sem` : ''}
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      {c.biometriaCredentialId ? (
+                        <>
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            <Fingerprint className="w-3 h-3 shrink-0" />
+                            <span>
+                              Biometria Ativa
+                              {c.biometriaDispositivo ? ` (${c.biometriaDispositivo})` : ''}
+                            </span>
+                          </span>
+                          {onRedefinirBiometria && (
+                            <button
+                              type="button"
+                              disabled={redefinindoBioId === c.id}
+                              onClick={async () => {
+                                setRedefinindoBioId(c.id);
+                                try {
+                                  await onRedefinirBiometria(c.id);
+                                } finally {
+                                  setRedefinindoBioId(null);
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-red-200 dark:border-red-900/70 bg-red-50 dark:bg-red-950/40 hover:bg-[#DC2626] hover:text-white text-[10px] font-semibold text-[#DC2626] dark:text-red-300 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <RotateCcw className="w-3 h-3 shrink-0" />
+                              <span>
+                                {redefinindoBioId === c.id
+                                  ? 'Redefinindo...'
+                                  : 'Redefinir Biometria'}
+                              </span>
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[10px] font-semibold text-zinc-600 dark:text-zinc-300">
+                          <Fingerprint className="w-3 h-3 text-zinc-400 shrink-0" />
+                          <span>Não cadastrada (Modo Tradicional)</span>
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">

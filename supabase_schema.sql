@@ -35,6 +35,9 @@ CREATE TABLE IF NOT EXISTS public.colaboradores (
   vt_diario NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
   jornada_id TEXT NOT NULL DEFAULT 'jornada-44h',
   grade_semanal JSONB,
+  biometria_credential_id TEXT,
+  biometria_dispositivo TEXT,
+  biometria_ativada_em TIMESTAMPTZ,
   ativo BOOLEAN NOT NULL DEFAULT true,
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -42,6 +45,9 @@ CREATE TABLE IF NOT EXISTS public.colaboradores (
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS telefone TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS endereco TEXT NOT NULL DEFAULT '';
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS grade_semanal JSONB;
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_credential_id TEXT;
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_dispositivo TEXT;
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_ativada_em TIMESTAMPTZ;
 
 CREATE INDEX IF NOT EXISTS idx_colaboradores_email ON public.colaboradores (LOWER(email));
 
@@ -108,6 +114,7 @@ CREATE TABLE IF NOT EXISTS public.registros_ponto (
   registrado_por TEXT,
   justificativa_deslocamento TEXT,
   origem_registro TEXT NOT NULL DEFAULT 'colaborador_gps' CHECK (origem_registro IN ('colaborador_gps', 'manual_gestor')),
+  metodo_autenticacao TEXT NOT NULL DEFAULT 'Modo Tradicional (GPS + Selfie)',
   hash_comprovante TEXT NOT NULL
 );
 
@@ -116,6 +123,7 @@ ALTER TABLE public.registros_ponto ADD COLUMN IF NOT EXISTS selfie_data_url TEXT
 ALTER TABLE public.registros_ponto ADD COLUMN IF NOT EXISTS registrado_por TEXT;
 ALTER TABLE public.registros_ponto ADD COLUMN IF NOT EXISTS justificativa_deslocamento TEXT;
 ALTER TABLE public.registros_ponto ADD COLUMN IF NOT EXISTS origem_registro TEXT NOT NULL DEFAULT 'colaborador_gps';
+ALTER TABLE public.registros_ponto ADD COLUMN IF NOT EXISTS metodo_autenticacao TEXT NOT NULL DEFAULT 'Modo Tradicional (GPS + Selfie)';
 
 CREATE INDEX IF NOT EXISTS idx_registros_ponto_colab_data ON public.registros_ponto (colaborador_id, data);
 

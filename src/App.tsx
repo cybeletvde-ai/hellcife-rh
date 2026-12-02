@@ -422,6 +422,37 @@ export default function App() {
     return true;
   };
 
+  const handleAtualizarBiometriaColaborador = async (
+    id: string,
+    payload: {
+      credentialId: string;
+      dispositivo: string;
+      ativadaEm: string;
+    } | null
+  ): Promise<boolean> => {
+    const ok = await executarGravacao(() =>
+      cloudSync.updateColaboradorBiometria(id, {
+        credentialId: payload ? payload.credentialId : null,
+        dispositivo: payload ? payload.dispositivo : null,
+        ativadaEm: payload ? payload.ativadaEm : null,
+      })
+    );
+    if (!ok) return false;
+    setColaboradores((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              biometriaCredentialId: payload ? payload.credentialId : undefined,
+              biometriaDispositivo: payload ? payload.dispositivo : undefined,
+              biometriaAtivadaEm: payload ? payload.ativadaEm : undefined,
+            }
+          : c
+      )
+    );
+    return true;
+  };
+
   const handleImportarColaboradores = async (novos: Colaborador[]): Promise<boolean> => {
     const ok = await executarGravacao(() => cloudSync.insertColaboradoresBatch(novos));
     if (!ok) return false;
@@ -623,6 +654,7 @@ export default function App() {
             config={config}
             ferias={feriasList.filter((f) => f.colaboradorId === colaboradorAtual.id)}
             onRegistrarPonto={handleRegistrarPonto}
+            onAtualizarBiometria={handleAtualizarBiometriaColaborador}
           />
         )}
 
@@ -826,6 +858,7 @@ export default function App() {
             jornadas={jornadas}
             onSalvarColaborador={handleSalvarColaborador}
             onAlternarAtivo={handleAlternarAtivoColaborador}
+            onRedefinirBiometria={(id) => handleAtualizarBiometriaColaborador(id, null)}
           />
         )}
 

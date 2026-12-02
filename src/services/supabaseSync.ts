@@ -110,6 +110,9 @@ function rowToColaborador(r: Record<string, any>): Colaborador {
     vtDiario: Number(r.vt_diario ?? 0),
     jornadaId: String(r.jornada_id || 'jornada-44h'),
     gradeSemanal: parseGradeSemanal(r.grade_semanal),
+    biometriaCredentialId: r.biometria_credential_id ? String(r.biometria_credential_id) : undefined,
+    biometriaDispositivo: r.biometria_dispositivo ? String(r.biometria_dispositivo) : undefined,
+    biometriaAtivadaEm: r.biometria_ativada_em ? String(r.biometria_ativada_em) : undefined,
     ativo: Boolean(r.ativo ?? true),
     criadoEm: String(r.criado_em || new Date().toISOString()),
   };
@@ -132,6 +135,9 @@ function colaboradorToRow(c: Colaborador) {
     vt_diario: c.vtDiario,
     jornada_id: c.jornadaId,
     grade_semanal: c.gradeSemanal ?? null,
+    biometria_credential_id: c.biometriaCredentialId ?? null,
+    biometria_dispositivo: c.biometriaDispositivo ?? null,
+    biometria_ativada_em: c.biometriaAtivadaEm ?? null,
     ativo: c.ativo,
     criado_em: c.criadoEm,
   };
@@ -162,6 +168,7 @@ function rowToPonto(r: Record<string, any>): RegistroPonto {
       : undefined,
     origemRegistro:
       r.origem_registro === 'manual_gestor' ? 'manual_gestor' : 'colaborador_gps',
+    metodoAutenticacao: r.metodo_autenticacao ? String(r.metodo_autenticacao) : undefined,
     hashComprovante: String(r.hash_comprovante || ''),
   };
 }
@@ -184,6 +191,11 @@ function pontoToRow(p: RegistroPonto) {
     registrado_por: p.registradoPor ?? null,
     justificativa_deslocamento: p.justificativaDeslocamento ?? null,
     origem_registro: p.origemRegistro ?? (p.registradoPor ? 'manual_gestor' : 'colaborador_gps'),
+    metodo_autenticacao:
+      p.metodoAutenticacao ??
+      (p.origemRegistro === 'manual_gestor' || p.registradoPor
+        ? 'Lançamento Manual (Gestão)'
+        : 'Modo Tradicional (GPS + Selfie)'),
     hash_comprovante: p.hashComprovante,
   };
 }
@@ -806,12 +818,44 @@ export const cloudSync = {
     throwIfError(error, 'Erro ao atualizar status do colaborador');
   },
 
+  async updateColaboradorBiometria(
+    id: string,
+    payload: {
+      credentialId: string | null;
+      dispositivo: string | null;
+      ativadaEm: string | null;
+    }
+  ): Promise<void> {
+    const { error } = await supabase
+      .from('colaboradores')
+      .update({
+        biometria_credential_id: payload.credentialId,
+        biometria_dispositivo: payload.dispositivo,
+        biometria_ativada_em: payload.ativadaEm,
+      })
+      .eq('id', id);
+    throwIfError(error, 'Erro ao atualizar biometria do colaborador');
+  },
+
   async insertPonto(reg: RegistroPonto): Promise<RegistroPonto> {
-    const { data, error } = await supabase
+    const row = pontoToRow(reg);
+    let { data, error } = await supabase
       .from('registros_ponto')
-      .insert(pontoToRow(reg))
+      .insert(row)
       .select('*')
       .single();
+
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+      const { metodo_autenticacao: _omit, ...rowSemMetodo } = row;
+      const retry = await supabase
+        .from('registros_ponto')
+        .insert(rowSemMetodo)
+        .select('*')
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
     throwIfError(error, 'Erro ao registrar ponto');
     return data ? rowToPonto(data as Record<string, any>) : reg;
   },

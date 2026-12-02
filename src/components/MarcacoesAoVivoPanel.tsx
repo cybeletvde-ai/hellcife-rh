@@ -73,6 +73,7 @@ interface LinhaMarcacaoDia {
   status: StatusLinha;
   minutosAtrasoDetectado: number;
   todosFacialGps: boolean;
+  possuiBiometria?: boolean;
   possuiManualGestor: boolean;
   localizacaoVerificadaGeral: boolean;
   distanciaPrincipal: number | null;
@@ -322,7 +323,12 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
       const unidadeIdentificada = primeiraBatida.unidade;
       const possuiManualGestor = pontosDia.some((p) => p.origemRegistro === 'manual_gestor');
       const todosFacialGps = pontosDia.every(
-        (p) => p.origemRegistro !== 'manual_gestor' && Boolean(p.selfieDataUrl)
+        (p) =>
+          p.origemRegistro !== 'manual_gestor' &&
+          (Boolean(p.selfieDataUrl) || Boolean(p.metodoAutenticacao?.includes('Biometria')))
+      );
+      const possuiBiometria = pontosDia.some((p) =>
+        Boolean(p.metodoAutenticacao?.includes('Biometria'))
       );
       const localizacaoVerificadaGeral = !foraDoLocal;
       const gpsComDist = pontosDia.find((p) => p.distanciaMetros !== null);
@@ -337,6 +343,7 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
         status,
         minutosAtrasoDetectado: atrasoFinalMin,
         todosFacialGps,
+        possuiBiometria,
         possuiManualGestor,
         localizacaoVerificadaGeral,
         distanciaPrincipal: gpsComDist?.distanciaMetros ?? null,
@@ -891,7 +898,7 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
                         ) : (
                           <ShieldAlert className="w-3 h-3 text-[#DC2626] shrink-0" />
                         )}
-                        Facial + GPS
+                        {linha.possuiBiometria ? 'Biometria + GPS' : 'Facial + GPS'}
                       </span>
                     )}
                     <span className="text-zinc-600 dark:text-zinc-300 font-medium inline-flex items-center gap-1">
@@ -1011,7 +1018,7 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
                             ) : (
                               <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
                             )}
-                            <span>Facial + GPS</span>
+                            <span>{linha.possuiBiometria ? 'Biometria + GPS' : 'Facial + GPS'}</span>
                           </span>
                         )}
                         {linha.distanciaPrincipal !== null && (

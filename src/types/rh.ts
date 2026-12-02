@@ -151,6 +151,9 @@ export interface Colaborador {
   vtDiario: number; // R$ 13,00 Recife ou R$ 9,00 Jaboatão
   jornadaId: string;
   gradeSemanal?: GradeSemanal;
+  biometriaCredentialId?: string;
+  biometriaDispositivo?: string;
+  biometriaAtivadaEm?: string;
   ativo: boolean;
   criadoEm: string;
 }
@@ -183,6 +186,7 @@ export interface RegistroPonto {
   registradoPor?: string;
   justificativaDeslocamento?: string;
   origemRegistro?: 'colaborador_gps' | 'manual_gestor';
+  metodoAutenticacao?: string;
   hashComprovante: string;
 }
 
