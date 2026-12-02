@@ -16,6 +16,7 @@ import {
   Colaborador,
   ConfiguracaoEmpresa,
   Feriado,
+  FeriasProgramacao,
   HoleriteConfigurado,
   JornadaTemplate,
   RegistroPonto,
@@ -43,6 +44,7 @@ interface ConfiguracaoHoleriteViewProps {
   atestados: Atestado[];
   config: ConfiguracaoEmpresa;
   holeritesConfigurados: HoleriteConfigurado[];
+  ferias?: FeriasProgramacao[];
   onSalvarHoleriteConfigurado: (cfg: HoleriteConfigurado) => Promise<boolean>;
 }
 
@@ -60,7 +62,8 @@ function buildSugestoesRubricas(
   feriados: Feriado[],
   atestados: Atestado[],
   config: ConfiguracaoEmpresa,
-  unidadeAtiva: Unidade
+  unidadeAtiva: Unidade,
+  ferias: FeriasProgramacao[] = []
 ): {
   recebiveis: RubricaHoleriteItem[];
   descontaveis: RubricaHoleriteItem[];
@@ -75,7 +78,8 @@ function buildSugestoesRubricas(
     feriados,
     atestados,
     config,
-    unidEfetiva
+    unidEfetiva,
+    ferias
   );
   const holeriteBase = calcularHoleriteMensal(colab, resumo, jornada, config);
 
@@ -171,6 +175,7 @@ export const ConfiguracaoHoleriteView: React.FC<ConfiguracaoHoleriteViewProps> =
   atestados,
   config,
   holeritesConfigurados,
+  ferias = [],
   onSalvarHoleriteConfigurado,
 }) => {
   const [mes, setMes] = useState(getCurrentMonthStr);
@@ -223,7 +228,8 @@ export const ConfiguracaoHoleriteView: React.FC<ConfiguracaoHoleriteViewProps> =
       feriados,
       atestados,
       config,
-      unidadeAtiva
+      unidadeAtiva,
+      ferias
     );
   }, [
     colabSelecionado,
@@ -235,6 +241,7 @@ export const ConfiguracaoHoleriteView: React.FC<ConfiguracaoHoleriteViewProps> =
     atestados,
     config,
     unidadeAtiva,
+    ferias,
   ]);
 
   const [recebiveis, setRecebiveis] = useState<RubricaHoleriteItem[]>([]);

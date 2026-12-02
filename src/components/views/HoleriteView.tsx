@@ -6,6 +6,7 @@ import {
   Colaborador,
   ConfiguracaoEmpresa,
   Feriado,
+  FeriasProgramacao,
   HoleriteConfigurado,
   JornadaTemplate,
   RegistroPonto,
@@ -29,6 +30,7 @@ interface HoleriteViewProps {
   atestados: Atestado[];
   config: ConfiguracaoEmpresa;
   holeritesConfigurados: HoleriteConfigurado[];
+  ferias?: FeriasProgramacao[];
 }
 
 export const HoleriteView: React.FC<HoleriteViewProps> = ({
@@ -41,6 +43,7 @@ export const HoleriteView: React.FC<HoleriteViewProps> = ({
   atestados,
   config,
   holeritesConfigurados,
+  ferias = [],
 }) => {
   const [mes, setMes] = useState(getCurrentMonthStr);
   const [configNuvem, setConfigNuvem] = useState<HoleriteConfigurado | null | undefined>(
@@ -89,9 +92,10 @@ export const HoleriteView: React.FC<HoleriteViewProps> = ({
         feriados,
         atestados,
         config,
-        unidadeAtiva
+        unidadeAtiva,
+        ferias
       ),
-    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva]
+    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva, ferias]
   );
 
   const holerite = useMemo(

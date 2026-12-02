@@ -8,6 +8,7 @@ import {
   ConfiguracaoEmpresa,
   DiaEspelho,
   Feriado,
+  FeriasProgramacao,
   JornadaTemplate,
   RegistroPonto,
   Unidade,
@@ -28,12 +29,17 @@ interface EspelhoViewProps {
   feriados: Feriado[];
   atestados: Atestado[];
   config: ConfiguracaoEmpresa;
+  ferias?: FeriasProgramacao[];
 }
 
 const STATUS_LABELS: Record<DiaEspelho['status'], { label: string; cls: string }> = {
   anterior_admissao: { label: 'Pré-admissão', cls: 'text-zinc-400' },
   folga: { label: 'Folga', cls: 'text-zinc-500 dark:text-zinc-400' },
   feriado: { label: 'Feriado', cls: 'text-sky-600 dark:text-sky-400' },
+  ferias: {
+    label: 'Férias',
+    cls: 'inline-flex items-center px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-950/60 text-[#DC2626] dark:text-red-400 font-bold',
+  },
   em_andamento: { label: 'Em andamento', cls: 'text-amber-600 dark:text-amber-400' },
   regular: { label: 'Regular', cls: 'text-emerald-600 dark:text-emerald-400' },
   hora_extra: { label: 'Hora Extra', cls: 'text-[#DC2626]' },
@@ -51,6 +57,7 @@ export const EspelhoView: React.FC<EspelhoViewProps> = ({
   feriados,
   atestados,
   config,
+  ferias = [],
 }) => {
   const [mes, setMes] = useState(getCurrentMonthStr);
   const [diaAuditoria, setDiaAuditoria] = useState<DiaEspelho | null>(null);
@@ -66,9 +73,10 @@ export const EspelhoView: React.FC<EspelhoViewProps> = ({
         feriados,
         atestados,
         config,
-        unidadeAtiva
+        unidadeAtiva,
+        ferias
       ),
-    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva]
+    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva, ferias]
   );
 
   return (
@@ -218,8 +226,8 @@ export const EspelhoView: React.FC<EspelhoViewProps> = ({
                         </span>
                       )}
                     </td>
-                    <td className={`py-2 px-2 text-[11px] font-semibold whitespace-nowrap ${st.cls}`}>
-                      {st.label}
+                    <td className="py-2 px-2 text-[11px] font-semibold whitespace-nowrap">
+                      <span className={st.cls}>{st.label}</span>
                       {dia.toleranciaAplicada && (
                         <span className="ml-1 text-zinc-400 font-normal">(Tol. CLT)</span>
                       )}

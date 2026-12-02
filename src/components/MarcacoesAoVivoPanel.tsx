@@ -23,6 +23,7 @@ import {
   Colaborador,
   ConfiguracaoEmpresa,
   Feriado,
+  FeriasProgramacao,
   JornadaTemplate,
   RegistroPonto,
   TipoMarcacao,
@@ -53,6 +54,7 @@ interface MarcacoesAoVivoPanelProps {
   feriados: Feriado[];
   atestados: Atestado[];
   config: ConfiguracaoEmpresa;
+  ferias?: FeriasProgramacao[];
   onRegistrarPonto: (registro: RegistroPonto) => Promise<RegistroPonto | null>;
   onAtualizarPonto: (registro: RegistroPonto) => Promise<boolean>;
   onRemoverPonto: (id: string) => Promise<boolean>;
@@ -161,6 +163,7 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
   feriados,
   atestados,
   config,
+  ferias = [],
   onRegistrarPonto,
   onAtualizarPonto,
   onRemoverPonto,
@@ -248,8 +251,16 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
         unidadeEfetiva
       );
 
+      const feriasDia = ferias.find(
+        (f) =>
+          f.colaboradorId === colab.id &&
+          f.status !== 'Cancelada' &&
+          dataSelecionada >= f.dataInicio &&
+          dataSelecionada <= f.dataFim
+      );
+
       if (pontosDia.length === 0) {
-        if (shiftInfo.minutosPrevistos > 0 && !atestadoDia) {
+        if (shiftInfo.minutosPrevistos > 0 && !atestadoDia && !feriasDia) {
           ausentesCount++;
         }
         continue;
@@ -271,7 +282,9 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
         feriados,
         atestadosAprov,
         config,
-        unidadeAtiva
+        unidadeAtiva,
+        new Date(),
+        ferias
       );
 
       const foraDoLocal = pontosDia.some((p) => {
@@ -349,7 +362,7 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
       atrasadosCount,
       foraLocalCount,
     };
-  }, [colaboradoresAtivos, pontos, dataSelecionada, jornadas, ajustes, atestados, feriados, config, unidadeAtiva]);
+  }, [colaboradoresAtivos, pontos, dataSelecionada, jornadas, ajustes, atestados, feriados, config, unidadeAtiva, ferias]);
 
   const linhasFiltradas = useMemo(() => {
     return analiseDia.linhasComPonto.filter((linha) => {

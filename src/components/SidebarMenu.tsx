@@ -20,6 +20,7 @@ import {
   SlidersHorizontal,
   Sun,
   Timer,
+  Umbrella,
   UserCog,
   Wallet,
   X,
@@ -63,6 +64,7 @@ const SEC_RH: MenuItem[] = [
   { id: 'rh-relatorio', label: 'Relatório', icon: FileText },
   { id: 'rh-retribuicao', label: 'Retribuição', icon: PieChart },
   { id: 'rh-holerite-config', label: 'Configuração do Holerite', icon: SlidersHorizontal },
+  { id: 'rh-ferias', label: 'Programação de Férias', icon: Umbrella },
 ];
 
 const SEC_SISTEMA: MenuItem[] = [

@@ -26,6 +26,7 @@ import {
   ConfiguracaoEmpresa,
   FechamentoMensal,
   Feriado,
+  FeriasProgramacao,
   HoleriteConfigurado,
   JornadaTemplate,
   RegistroPonto,
@@ -60,6 +61,7 @@ interface RHCommonProps {
   fechamentos: FechamentoMensal[];
   config: ConfiguracaoEmpresa;
   holeritesConfigurados?: HoleriteConfigurado[];
+  ferias?: FeriasProgramacao[];
 }
 
 interface FechamentoViewProps extends RHCommonProps {
@@ -738,6 +740,7 @@ export const RelatorioView: React.FC<RHCommonProps> = ({
   feriados,
   atestados,
   config,
+  ferias = [],
 }) => {
   const [mes, setMes] = useState(getCurrentMonthStr);
   const [filtroUnidade, setFiltroUnidade] = useState<'Todas' | Unidade>('Todas');
@@ -760,11 +763,12 @@ export const RelatorioView: React.FC<RHCommonProps> = ({
           feriados,
           atestados,
           config,
-          unid
+          unid,
+          ferias
         );
         return { colab: c, resumo };
       });
-  }, [colaboradores, filtroUnidade, jornadas, unidadeAtiva, mes, pontos, ajustes, feriados, atestados, config]);
+  }, [colaboradores, filtroUnidade, jornadas, unidadeAtiva, mes, pontos, ajustes, feriados, atestados, config, ferias]);
 
   const exportarCSV = () => {
     const header = [
@@ -945,6 +949,7 @@ export const RetribuicaoView: React.FC<RHCommonProps> = ({
   atestados,
   config,
   holeritesConfigurados = [],
+  ferias = [],
 }) => {
   const [mes, setMes] = useState(getCurrentMonthStr);
   const ativos = useMemo(() => colaboradores.filter((c) => c.ativo), [colaboradores]);
@@ -963,7 +968,8 @@ export const RetribuicaoView: React.FC<RHCommonProps> = ({
         feriados,
         atestados,
         config,
-        unid
+        unid,
+        ferias
       );
       const holerite = calcularHoleriteMensal(c, resumo, jornada, config);
       const configHolerite = holeritesConfigurados.find(
@@ -990,6 +996,7 @@ export const RetribuicaoView: React.FC<RHCommonProps> = ({
     atestados,
     config,
     holeritesConfigurados,
+    ferias,
   ]);
 
   const totais = useMemo(() => {

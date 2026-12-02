@@ -238,6 +238,34 @@ CREATE TABLE IF NOT EXISTS public.holerites_configurados (
 CREATE INDEX IF NOT EXISTS idx_holerites_configurados_colab_mes
   ON public.holerites_configurados (colaborador_id, mes);
 
+-- 13. Programação de Férias (CLT Arts. 129 a 145)
+CREATE TABLE IF NOT EXISTS public.ferias (
+  id TEXT PRIMARY KEY,
+  colaborador_id TEXT NOT NULL REFERENCES public.colaboradores(id) ON DELETE CASCADE,
+  periodo_aquisitivo_inicio TEXT NOT NULL,
+  periodo_aquisitivo_fim TEXT NOT NULL,
+  data_inicio TEXT NOT NULL,
+  data_fim TEXT NOT NULL,
+  dias_gozo INTEGER NOT NULL,
+  parcela_numero INTEGER NOT NULL DEFAULT 1,
+  abono_pecuniario BOOLEAN NOT NULL DEFAULT false,
+  dias_abono INTEGER NOT NULL DEFAULT 0,
+  adiantar_13 BOOLEAN NOT NULL DEFAULT false,
+  valor_ferias NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  valor_terco NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  valor_abono NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  valor_adiantamento_13 NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  valor_total_bruto NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  status TEXT NOT NULL DEFAULT 'Programada' CHECK (status IN ('Programada', 'Em Gozo', 'Concluída', 'Cancelada')),
+  observacoes TEXT DEFAULT '',
+  programado_por TEXT,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_ferias_colab_datas
+  ON public.ferias (colaborador_id, data_inicio, data_fim);
+
 -- ============================================================================
 -- Permissões de Leitura e Escrita (Sem bloqueio de RLS para funcionamento imediato)
 -- ============================================================================
@@ -253,6 +281,7 @@ ALTER TABLE public.feriados DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.fechamentos_mensais DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.avisos_empresa DISABLE ROW LEVEL SECURITY;
 ALTER TABLE public.holerites_configurados DISABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ferias DISABLE ROW LEVEL SECURITY;
 
 GRANT USAGE ON SCHEMA public TO anon, authenticated;
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO anon, authenticated;
@@ -276,7 +305,8 @@ DECLARE
     'feriados',
     'fechamentos_mensais',
     'avisos_empresa',
-    'holerites_configurados'
+    'holerites_configurados',
+    'ferias'
   ];
 BEGIN
   FOREACH tbl IN ARRAY tabelas LOOP

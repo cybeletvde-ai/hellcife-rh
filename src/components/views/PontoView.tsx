@@ -19,6 +19,7 @@ import {
   Colaborador,
   ConfiguracaoEmpresa,
   Feriado,
+  FeriasProgramacao,
   JornadaTemplate,
   RegistroPonto,
   TipoMarcacao,
@@ -51,6 +52,7 @@ interface PontoViewProps {
   feriados: Feriado[];
   atestados: Atestado[];
   config: ConfiguracaoEmpresa;
+  ferias?: FeriasProgramacao[];
   onRegistrarPonto: (registro: RegistroPonto) => Promise<RegistroPonto | null>;
 }
 
@@ -70,6 +72,7 @@ export const PontoView: React.FC<PontoViewProps> = ({
   feriados,
   atestados,
   config,
+  ferias = [],
   onRegistrarPonto,
 }) => {
   const [selfieVisualizacao, setSelfieVisualizacao] = useState<{
@@ -269,7 +272,8 @@ export const PontoView: React.FC<PontoViewProps> = ({
       atestadosAprov,
       config,
       unidadeAtiva,
-      serverClock.dateObj
+      serverClock.dateObj,
+      ferias
     );
   }, [
     colaborador,
@@ -282,6 +286,7 @@ export const PontoView: React.FC<PontoViewProps> = ({
     config,
     unidadeAtiva,
     serverClock.dateObj,
+    ferias,
   ]);
 
   const resumoMes = useMemo(
@@ -295,9 +300,10 @@ export const PontoView: React.FC<PontoViewProps> = ({
         feriados,
         atestados,
         config,
-        unidadeAtiva
+        unidadeAtiva,
+        ferias
       ),
-    [colaborador, mesAtual, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva]
+    [colaborador, mesAtual, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva, ferias]
   );
 
   const horasTrabalhadasHojeMin = useMemo(() => {

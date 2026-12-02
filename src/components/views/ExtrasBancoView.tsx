@@ -7,6 +7,7 @@ import {
   ConfiguracaoEmpresa,
   FechamentoMensal,
   Feriado,
+  FeriasProgramacao,
   JornadaTemplate,
   RegistroPonto,
   Unidade,
@@ -29,6 +30,7 @@ interface ExtrasBancoProps {
   atestados: Atestado[];
   fechamentos: FechamentoMensal[];
   config: ConfiguracaoEmpresa;
+  ferias?: FeriasProgramacao[];
 }
 
 export const HorasExtrasView: React.FC<ExtrasBancoProps> = ({
@@ -40,6 +42,7 @@ export const HorasExtrasView: React.FC<ExtrasBancoProps> = ({
   feriados,
   atestados,
   config,
+  ferias = [],
 }) => {
   const [mes, setMes] = useState(getCurrentMonthStr);
 
@@ -54,9 +57,10 @@ export const HorasExtrasView: React.FC<ExtrasBancoProps> = ({
         feriados,
         atestados,
         config,
-        unidadeAtiva
+        unidadeAtiva,
+        ferias
       ),
-    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva]
+    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva, ferias]
   );
 
   const holerite = useMemo(
@@ -181,6 +185,7 @@ export const BancoHorasView: React.FC<ExtrasBancoProps> = ({
   atestados,
   fechamentos,
   config,
+  ferias = [],
 }) => {
   const [mes, setMes] = useState(getCurrentMonthStr);
 
@@ -195,9 +200,10 @@ export const BancoHorasView: React.FC<ExtrasBancoProps> = ({
         feriados,
         atestados,
         config,
-        unidadeAtiva
+        unidadeAtiva,
+        ferias
       ),
-    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva]
+    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva, ferias]
   );
 
   const holerite = useMemo(

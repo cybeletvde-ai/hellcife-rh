@@ -7,6 +7,7 @@ import {
   ConfiguracaoEmpresa,
   DEFAULT_GRADE_SEMANAL,
   Feriado,
+  FeriasProgramacao,
   JornadaTemplate,
   ORDEM_DIAS_SEMANA,
   RegistroPonto,
@@ -149,6 +150,7 @@ interface EscalasViewProps {
   feriados: Feriado[];
   atestados: Atestado[];
   config: ConfiguracaoEmpresa;
+  ferias?: FeriasProgramacao[];
 }
 
 export const EscalasView: React.FC<EscalasViewProps> = ({
@@ -160,6 +162,7 @@ export const EscalasView: React.FC<EscalasViewProps> = ({
   feriados,
   atestados,
   config,
+  ferias = [],
 }) => {
   const [mes, setMes] = useState(getCurrentMonthStr);
 
@@ -174,9 +177,10 @@ export const EscalasView: React.FC<EscalasViewProps> = ({
         feriados,
         atestados,
         config,
-        unidadeAtiva
+        unidadeAtiva,
+        ferias
       ),
-    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva]
+    [colaborador, mes, jornada, pontos, ajustes, feriados, atestados, config, unidadeAtiva, ferias]
   );
 
   const primeiroDiaSemana = resumo.dias[0]?.diaSemanaIdx ?? 0;
@@ -224,6 +228,9 @@ export const EscalasView: React.FC<EscalasViewProps> = ({
             if (d.status === 'anterior_admissao') {
               boxCls = 'bg-zinc-100/60 dark:bg-zinc-950 border-zinc-200/40 dark:border-zinc-900 text-zinc-400';
               tag = '—';
+            } else if (d.status === 'ferias') {
+              boxCls = 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-[#DC2626] dark:text-red-400';
+              tag = 'Férias';
             } else if (isFeriado) {
               boxCls = 'bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300';
               tag = 'Fer.';

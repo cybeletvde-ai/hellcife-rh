@@ -8,6 +8,7 @@ import {
   ConfiguracaoEmpresa,
   FechamentoMensal,
   Feriado,
+  FeriasProgramacao,
   HoleriteConfigurado,
   JornadaTemplate,
   MenuRoute,
@@ -37,6 +38,7 @@ import { HoleriteView } from './components/views/HoleriteView';
 import { AtestadosView, InformacoesView } from './components/views/AtestadosInfoView';
 import { FechamentoView, RelatorioView, RetribuicaoView } from './components/views/RHViews';
 import { ConfiguracaoHoleriteView } from './components/views/ConfiguracaoHoleriteView';
+import { ProgramacaoFeriasView } from './components/views/ProgramacaoFeriasView';
 import {
   ColaboradoresCrudView,
   ConfiguracoesView,
@@ -60,6 +62,7 @@ const ROTAS_VALIDAS: MenuRoute[] = [
   'rh-relatorio',
   'rh-retribuicao',
   'rh-holerite-config',
+  'rh-ferias',
   'sys-colaboradores',
   'sys-empresa',
   'sys-configuracoes',
@@ -94,6 +97,7 @@ export default function App() {
   const [jornadas, setJornadas] = useState<JornadaTemplate[]>(DEFAULT_JORNADAS);
   const [avisos, setAvisos] = useState<AvisoEmpresa[]>([]);
   const [holeritesConfigurados, setHoleritesConfigurados] = useState<HoleriteConfigurado[]>([]);
+  const [feriasList, setFeriasList] = useState<FeriasProgramacao[]>([]);
   const [config, setConfig] = useState<ConfiguracaoEmpresa>(DEFAULT_CONFIG);
   const [session, setSession] = useState<{ colaboradorId: string; unidadeAtiva: Unidade } | null>(
     () => storage.getSession()
@@ -128,6 +132,7 @@ export default function App() {
       setJornadas(snapshot.jornadas);
       setAvisos(snapshot.avisos);
       setHoleritesConfigurados(snapshot.holeritesConfigurados);
+      setFeriasList(snapshot.ferias);
       setConfig(snapshot.config);
       if (errorMessage) {
         setErroBanco(errorMessage);
@@ -469,6 +474,37 @@ export default function App() {
     }
   };
 
+  const handleSalvarFerias = async (
+    registro: FeriasProgramacao,
+    ehEdicao: boolean
+  ): Promise<boolean> => {
+    setErroBanco(null);
+    try {
+      const gravado = ehEdicao
+        ? await cloudSync.updateFerias(registro)
+        : await cloudSync.insertFerias(registro);
+      setFeriasList((prev) => {
+        const semAntigo = prev.filter((f) => f.id !== gravado.id);
+        return [gravado, ...semAntigo];
+      });
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Erro desconhecido ao salvar programação de férias no Supabase.';
+      setErroBanco(msg);
+      return false;
+    }
+  };
+
+  const handleRemoverFerias = async (id: string): Promise<boolean> => {
+    const ok = await executarGravacao(() => cloudSync.deleteFerias(id));
+    if (!ok) return false;
+    setFeriasList((prev) => prev.filter((f) => f.id !== id));
+    return true;
+  };
+
   const bannerErroSupabase = erroBanco ? (
     <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-[60] w-[calc(100%-24px)] max-w-[390px] rounded-xl bg-red-600 text-white px-3 py-2.5 shadow-2xl border border-red-400/50 flex items-start gap-2 text-xs no-print">
       <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -585,6 +621,7 @@ export default function App() {
             feriados={feriados}
             atestados={atestados.filter((a) => a.colaboradorId === colaboradorAtual.id)}
             config={config}
+            ferias={feriasList.filter((f) => f.colaboradorId === colaboradorAtual.id)}
             onRegistrarPonto={handleRegistrarPonto}
           />
         )}
@@ -599,6 +636,7 @@ export default function App() {
             feriados={feriados}
             atestados={atestados}
             config={config}
+            ferias={feriasList}
           />
         )}
 
@@ -616,6 +654,7 @@ export default function App() {
             feriados={feriados}
             atestados={atestados}
             config={config}
+            ferias={feriasList}
           />
         )}
 
@@ -630,6 +669,7 @@ export default function App() {
             atestados={atestados}
             fechamentos={fechamentos}
             config={config}
+            ferias={feriasList}
           />
         )}
 
@@ -644,6 +684,7 @@ export default function App() {
             atestados={atestados}
             fechamentos={fechamentos}
             config={config}
+            ferias={feriasList}
           />
         )}
 
@@ -658,6 +699,7 @@ export default function App() {
             atestados={atestados}
             config={config}
             holeritesConfigurados={holeritesConfigurados}
+            ferias={feriasList}
           />
         )}
 
@@ -689,6 +731,7 @@ export default function App() {
             feriados={feriados}
             atestados={atestados}
             config={config}
+            ferias={feriasList}
             onRegistrarPonto={handleRegistrarPonto}
             onAtualizarPonto={handleAtualizarPonto}
             onRemoverPonto={handleRemoverPonto}
@@ -728,6 +771,7 @@ export default function App() {
             atestados={atestados}
             fechamentos={fechamentos}
             config={config}
+            ferias={feriasList}
           />
         )}
 
@@ -744,6 +788,7 @@ export default function App() {
             fechamentos={fechamentos}
             config={config}
             holeritesConfigurados={holeritesConfigurados}
+            ferias={feriasList}
           />
         )}
 
@@ -759,7 +804,19 @@ export default function App() {
             atestados={atestados}
             config={config}
             holeritesConfigurados={holeritesConfigurados}
+            ferias={feriasList}
             onSalvarHoleriteConfigurado={handleSalvarHoleriteConfigurado}
+          />
+        )}
+
+        {rotaSegura === 'rh-ferias' && isGestor && (
+          <ProgramacaoFeriasView
+            colaboradorAtual={colaboradorAtual}
+            colaboradores={colaboradores}
+            feriados={feriados}
+            ferias={feriasList}
+            onSalvarFerias={handleSalvarFerias}
+            onRemoverFerias={handleRemoverFerias}
           />
         )}
 

@@ -6,6 +6,7 @@ import {
   DiaEspelho,
   FaixaINSSDetalhe,
   Feriado,
+  FeriasProgramacao,
   HoleriteCalculado,
   HoleriteConfigurado,
   JornadaTemplate,
@@ -119,7 +120,8 @@ export function calcularDiaPonto(
   atestadosAprovados: Atestado[],
   config: ConfiguracaoEmpresa,
   unidadeVisualizacao: Unidade,
-  now: Date = new Date()
+  now: Date = new Date(),
+  ferias: FeriasProgramacao[] = []
 ): DiaEspelho {
   const [y, m, d] = dataStr.split('-').map((n) => parseInt(n, 10));
   const dateObj = new Date(y, m - 1, d);
@@ -165,13 +167,23 @@ export function calcularDiaPonto(
     };
   }
 
+  const feriasMatch = ferias.find(
+    (f) =>
+      f.colaboradorId === colab.id &&
+      f.status !== 'Cancelada' &&
+      dataStr >= f.dataInicio &&
+      dataStr <= f.dataFim
+  );
+
   // Determinar carga horária prevista e horário fim do turno
   let minutosPrevistos = 0;
   let inicioPrevistoStr = jornada.segSexEntrada;
   let fimPrevistoStr = jornada.segSexSaida;
   let intervaloDiaMin = jornada.intervaloMin;
 
-  if (ajuste?.tipo === 'folga') {
+  if (feriasMatch) {
+    minutosPrevistos = 0;
+  } else if (ajuste?.tipo === 'folga') {
     minutosPrevistos = 0;
   } else if (ajuste?.tipo === 'horario_proprio') {
     minutosPrevistos = ajuste.cargaMinCustom ?? jornada.segSexCargaMin;
@@ -311,7 +323,9 @@ export function calcularDiaPonto(
   }
 
   let status: DiaEspelho['status'] = 'regular';
-  if (atestadoDia && minutosAtraso === 0 && minutosPrevistos > 0 && minutosTrabalhados < minutosPrevistos) {
+  if (feriasMatch && minutosComputadosTotais <= 10) {
+    status = 'ferias';
+  } else if (atestadoDia && minutosAtraso === 0 && minutosPrevistos > 0 && minutosTrabalhados < minutosPrevistos) {
     status = 'abonado';
   } else if (minutosPrevistos === 0 && minutosComputadosTotais <= 10) {
     status = ehFeriado ? 'feriado' : 'folga';
@@ -333,6 +347,7 @@ export function calcularDiaPonto(
     ehFeriado,
     nomeFeriado: feriadoMatch?.nome,
     ajusteAplicado: ajuste,
+    feriasProgramada: feriasMatch,
     status,
     marcacoes,
     minutosPrevistos,
@@ -357,13 +372,17 @@ export function calcularEspelhoMensal(
   feriados: Feriado[],
   atestados: Atestado[],
   config: ConfiguracaoEmpresa,
-  unidadeVisualizacao: Unidade
+  unidadeVisualizacao: Unidade,
+  ferias: FeriasProgramacao[] = []
 ): ResumoMensalColaborador {
   const diasStr = getDaysInMonth(mesYYYYMM);
   const pontosColab = pontos.filter((p) => p.colaboradorId === colab.id);
   const ajustesColab = ajustes.filter((a) => a.colaboradorId === colab.id);
   const atestadosColab = atestados.filter(
     (a) => a.colaboradorId === colab.id && a.status === 'Aprovado'
+  );
+  const feriasColab = ferias.filter(
+    (f) => f.colaboradorId === colab.id && f.status !== 'Cancelada'
   );
 
   const dias: DiaEspelho[] = diasStr.map((dataStr) => {
@@ -378,7 +397,9 @@ export function calcularEspelhoMensal(
       feriados,
       atestadosColab,
       config,
-      unidadeVisualizacao
+      unidadeVisualizacao,
+      new Date(),
+      feriasColab
     );
   });
 

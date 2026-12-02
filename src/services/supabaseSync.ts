@@ -7,6 +7,7 @@ import {
   DadosEmpresaUnidade,
   FechamentoMensal,
   Feriado,
+  FeriasProgramacao,
   GradeSemanal,
   HoleriteConfigurado,
   JornadaTemplate,
@@ -15,6 +16,7 @@ import {
   RegistroPonto,
   RubricaHoleriteItem,
   StatusAtestado,
+  StatusFerias,
   Unidade,
   cloneGradeSemanal,
 } from '../types/rh';
@@ -31,6 +33,7 @@ export interface CloudSnapshot {
   jornadas: JornadaTemplate[];
   avisos: AvisoEmpresa[];
   holeritesConfigurados: HoleriteConfigurado[];
+  ferias: FeriasProgramacao[];
   config: ConfiguracaoEmpresa;
 }
 
@@ -456,6 +459,66 @@ function holeriteConfiguradoToRow(h: HoleriteConfigurado) {
   };
 }
 
+function rowToFerias(r: Record<string, any>): FeriasProgramacao {
+  const statusVal = String(r.status || 'Programada');
+  const status: StatusFerias =
+    statusVal === 'Em Gozo' ||
+    statusVal === 'Concluída' ||
+    statusVal === 'Cancelada'
+      ? statusVal
+      : 'Programada';
+
+  return {
+    id: String(r.id),
+    colaboradorId: String(r.colaborador_id),
+    periodoAquisitivoInicio: String(r.periodo_aquisitivo_inicio),
+    periodoAquisitivoFim: String(r.periodo_aquisitivo_fim),
+    dataInicio: String(r.data_inicio),
+    dataFim: String(r.data_fim),
+    diasGozo: Number(r.dias_gozo ?? 0),
+    parcelaNumero: Number(r.parcela_numero ?? 1),
+    abonoPecuniario: Boolean(r.abono_pecuniario),
+    diasAbono: Number(r.dias_abono ?? 0),
+    adiantar13: Boolean(r.adiantar_13),
+    valorFerias: Number(r.valor_ferias ?? 0),
+    valorTerco: Number(r.valor_terco ?? 0),
+    valorAbono: Number(r.valor_abono ?? 0),
+    valorAdiantamento13: Number(r.valor_adiantamento_13 ?? 0),
+    valorTotalBruto: Number(r.valor_total_bruto ?? 0),
+    status,
+    observacoes: r.observacoes ? String(r.observacoes) : '',
+    programadoPor: r.programado_por ? String(r.programado_por) : undefined,
+    criadoEm: String(r.criado_em || new Date().toISOString()),
+    atualizadoEm: String(r.atualizado_em || new Date().toISOString()),
+  };
+}
+
+function feriasToRow(f: FeriasProgramacao) {
+  return {
+    id: f.id,
+    colaborador_id: f.colaboradorId,
+    periodo_aquisitivo_inicio: f.periodoAquisitivoInicio,
+    periodo_aquisitivo_fim: f.periodoAquisitivoFim,
+    data_inicio: f.dataInicio,
+    data_fim: f.dataFim,
+    dias_gozo: f.diasGozo,
+    parcela_numero: f.parcelaNumero,
+    abono_pecuniario: Boolean(f.abonoPecuniario),
+    dias_abono: f.diasAbono,
+    adiantar_13: Boolean(f.adiantar13),
+    valor_ferias: f.valorFerias,
+    valor_terco: f.valorTerco,
+    valor_abono: f.valorAbono,
+    valor_adiantamento_13: f.valorAdiantamento13,
+    valor_total_bruto: f.valorTotalBruto,
+    status: f.status,
+    observacoes: f.observacoes ?? '',
+    programado_por: f.programadoPor ?? null,
+    criado_em: f.criadoEm || new Date().toISOString(),
+    atualizado_em: f.atualizadoEm || new Date().toISOString(),
+  };
+}
+
 // ============================================================================
 // Leitura Inicial Direta do Supabase (select('*'))
 // ============================================================================
@@ -471,6 +534,7 @@ export async function fetchAllCloudData(): Promise<CloudFetchResult> {
     jornadas: DEFAULT_JORNADAS,
     avisos: [],
     holeritesConfigurados: [],
+    ferias: [],
     config: DEFAULT_CONFIG,
   };
 
@@ -488,6 +552,7 @@ export async function fetchAllCloudData(): Promise<CloudFetchResult> {
       empresasRes,
       locRes,
       holeritesRes,
+      feriasRes,
     ] = await Promise.all([
       supabase.from('colaboradores').select('*').order('criado_em', { ascending: true }),
       supabase.from('registros_ponto').select('*').order('timestamp', { ascending: true }),
@@ -501,6 +566,7 @@ export async function fetchAllCloudData(): Promise<CloudFetchResult> {
       supabase.from('empresas_unidades').select('*'),
       supabase.from('localizacoes_gps').select('*'),
       supabase.from('holerites_configurados').select('*').order('atualizado_em', { ascending: false }),
+      supabase.from('ferias').select('*').order('data_inicio', { ascending: true }),
     ]);
 
     const erros: string[] = [];
@@ -555,6 +621,15 @@ export async function fetchAllCloudData(): Promise<CloudFetchResult> {
         }
       }
       snapshot.holeritesConfigurados = unicos;
+    }
+
+    if (feriasRes.error) {
+      const code = String(feriasRes.error.code || '');
+      if (code !== '42P01' && code !== 'PGRST205') {
+        erros.push(formatSupabaseError(feriasRes.error, 'Leitura de programação de férias'));
+      }
+    } else if (Array.isArray(feriasRes.data)) {
+      snapshot.ferias = feriasRes.data.map(rowToFerias);
     }
 
     if (feriadosRes.error) {
@@ -952,6 +1027,36 @@ export const cloudSync = {
     throwIfError(insertError, 'Erro ao salvar configuração do holerite');
     return inserido ? rowToHoleriteConfigurado(inserido as Record<string, any>) : cfgNormalizado;
   },
+
+  async insertFerias(f: FeriasProgramacao): Promise<FeriasProgramacao> {
+    const { data, error } = await supabase
+      .from('ferias')
+      .insert(feriasToRow(f))
+      .select('*')
+      .single();
+    throwIfError(error, 'Erro ao programar férias');
+    return data ? rowToFerias(data as Record<string, any>) : f;
+  },
+
+  async updateFerias(f: FeriasProgramacao): Promise<FeriasProgramacao> {
+    const row = feriasToRow({ ...f, atualizadoEm: new Date().toISOString() });
+    const { data, error } = await supabase
+      .from('ferias')
+      .update(row)
+      .eq('id', f.id)
+      .select('*')
+      .single();
+    throwIfError(error, 'Erro ao atualizar programação de férias');
+    return data ? rowToFerias(data as Record<string, any>) : f;
+  },
+
+  async deleteFerias(id: string): Promise<void> {
+    const { error } = await supabase
+      .from('ferias')
+      .delete()
+      .eq('id', id);
+    throwIfError(error, 'Erro ao excluir programação de férias');
+  },
 };
 
 // ============================================================================
@@ -1027,6 +1132,11 @@ export function subscribeCloudRealtime(onRemoteChange: () => void): () => void {
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'holerites_configurados' },
+      triggerDebounced
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'ferias' },
       triggerDebounced
     )
     .subscribe();

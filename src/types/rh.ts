@@ -18,6 +18,7 @@ export type MenuRoute =
   | 'rh-relatorio'
   | 'rh-retribuicao'
   | 'rh-holerite-config'
+  | 'rh-ferias'
   | 'sys-colaboradores'
   | 'sys-empresa'
   | 'sys-configuracoes'
@@ -329,10 +330,12 @@ export interface DiaEspelho {
   ehFeriado: boolean;
   nomeFeriado?: string;
   ajusteAplicado?: AjusteEscala;
+  feriasProgramada?: FeriasProgramacao;
   status:
     | 'anterior_admissao'
     | 'folga'
     | 'feriado'
+    | 'ferias'
     | 'em_andamento'
     | 'regular'
     | 'atraso'
@@ -436,5 +439,31 @@ export interface HoleriteConfigurado {
   salarioLiquido: number;
   liberado: boolean;
   configuradoPor?: string;
+  atualizadoEm: string;
+}
+
+export type StatusFerias = 'Programada' | 'Em Gozo' | 'Concluída' | 'Cancelada';
+
+export interface FeriasProgramacao {
+  id: string;
+  colaboradorId: string;
+  periodoAquisitivoInicio: string; // YYYY-MM-DD
+  periodoAquisitivoFim: string; // YYYY-MM-DD
+  dataInicio: string; // YYYY-MM-DD
+  dataFim: string; // YYYY-MM-DD
+  diasGozo: number;
+  parcelaNumero: number;
+  abonoPecuniario: boolean;
+  diasAbono: number;
+  adiantar13: boolean;
+  valorFerias: number;
+  valorTerco: number;
+  valorAbono: number;
+  valorAdiantamento13: number;
+  valorTotalBruto: number;
+  status: StatusFerias;
+  observacoes?: string;
+  programadoPor?: string;
+  criadoEm: string;
   atualizadoEm: string;
 }
