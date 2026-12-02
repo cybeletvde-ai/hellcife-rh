@@ -12,6 +12,7 @@ export type MenuRoute =
   | 'banco-horas'
   | 'holerite'
   | 'atestados'
+  | 'minhas-ferias'
   | 'informacoes'
   | 'rh-ao-vivo'
   | 'rh-fechamento'

@@ -39,6 +39,7 @@ import { AtestadosView, InformacoesView } from './components/views/AtestadosInfo
 import { FechamentoView, RelatorioView, RetribuicaoView } from './components/views/RHViews';
 import { ConfiguracaoHoleriteView } from './components/views/ConfiguracaoHoleriteView';
 import { ProgramacaoFeriasView } from './components/views/ProgramacaoFeriasView';
+import { MinhasFeriasView } from './components/views/MinhasFeriasView';
 import {
   ColaboradoresCrudView,
   ConfiguracoesView,
@@ -56,6 +57,7 @@ const ROTAS_VALIDAS: MenuRoute[] = [
   'banco-horas',
   'holerite',
   'atestados',
+  'minhas-ferias',
   'informacoes',
   'rh-ao-vivo',
   'rh-fechamento',
@@ -740,6 +742,13 @@ export default function App() {
             colaborador={colaboradorAtual}
             atestados={atestados}
             onAdicionarAtestado={handleAdicionarAtestado}
+          />
+        )}
+
+        {rotaSegura === 'minhas-ferias' && (
+          <MinhasFeriasView
+            colaborador={colaboradorAtual}
+            ferias={feriasList.filter((f) => f.colaboradorId === colaboradorAtual.id)}
           />
         )}
 

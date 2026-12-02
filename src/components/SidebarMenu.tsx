@@ -15,6 +15,7 @@ import {
   Moon,
   Paperclip,
   PieChart,
+  Plane,
   Radio,
   Receipt,
   SlidersHorizontal,
@@ -55,6 +56,7 @@ const SEC_COLABORADOR: MenuItem[] = [
   { id: 'banco-horas', label: 'Banco de Horas', icon: Wallet },
   { id: 'holerite', label: 'Holerite', icon: Receipt },
   { id: 'atestados', label: 'Atestados', icon: Paperclip },
+  { id: 'minhas-ferias', label: 'Minhas Férias', icon: Plane },
   { id: 'informacoes', label: 'Informações', icon: Info },
 ];
 
