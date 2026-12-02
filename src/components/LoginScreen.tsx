@@ -3,7 +3,7 @@ import { Eye, EyeOff, Lock, Mail, MapPin, UserPlus, LogIn, Briefcase, User } fro
 import { Colaborador, DEFAULT_GRADE_SEMANAL, Lotacao, Unidade, cloneGradeSemanal } from '../types/rh';
 import { getTodayStr } from '../utils/cltCalculations';
 import { PWAInstallBannerCard } from './PWAInstallBannerCard';
-import { BrandLogo } from './BrandLogo';
+import { LOGO_EMPRESA_SRC } from './BrandLogo';
 
 interface LoginScreenProps {
   colaboradores: Colaborador[];
@@ -139,295 +139,342 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#121214] text-zinc-100 flex flex-col">
-      {/* Top Bar */}
-      <header className="bg-[#09090B] border-b border-zinc-800/80">
-        <div className="w-full max-w-[430px] md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-6 py-3 flex justify-center md:justify-start">
-          <BrandLogo />
-        </div>
-      </header>
+    <div className="min-h-screen w-full bg-[#09090B] text-white flex flex-col items-center justify-center sm:p-4 md:p-6">
+      {/* Contêiner Vertical 9:16 (Preenche todo o ecrã no telemóvel; frame 9:16 elegante no computador/tablet) */}
+      <div className="w-full min-h-screen sm:min-h-[700px] sm:max-w-[390px] sm:mx-auto sm:rounded-[32px] sm:border sm:border-[#474A51]/50 sm:shadow-2xl overflow-hidden flex flex-col justify-between bg-gradient-to-b from-[#27292E] via-[#1B1D22] to-[#09090B]">
+        {/* Topo com Fundo Grafite Escuro e Onda Orgânica Suave */}
+        <header className="relative bg-[#131418] pt-8 pb-12 px-6 flex flex-col items-center justify-center text-center shrink-0 overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(220,38,38,0.14)_0%,transparent_65%)]"
+          />
 
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-[430px] md:max-w-md mx-auto px-3 py-4 overflow-x-hidden flex flex-col justify-center gap-3">
-        <div className="text-center">
-          <h1 className="text-sm sm:text-base font-bold text-white tracking-tight">
+          <img
+            src={LOGO_EMPRESA_SRC}
+            alt="Emblema Hellcife Tattoo Supply"
+            referrerPolicy="no-referrer"
+            className="relative z-10 h-16 w-auto object-contain mix-blend-lighten select-none mb-2.5 drop-shadow-[0_6px_16px_rgba(220,38,38,0.28)]"
+          />
+          <div className="relative z-10 text-xl font-extrabold tracking-tight leading-none">
+            <span className="text-[#DC2626]">HELLCIFE</span>{' '}
+            <span className="text-white">RH+</span>
+          </div>
+          <h1 className="relative z-10 mt-1.5 text-xs font-medium text-zinc-400 tracking-wide">
             Hellcife - Sistema de Ponto e RH
           </h1>
-        </div>
 
-        <PWAInstallBannerCard />
+          {/* Onda orgânica SVG suave conectando o topo ao corpo contínuo em degradê */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 390 48"
+            preserveAspectRatio="none"
+            className="pointer-events-none absolute bottom-0 left-0 w-full h-11"
+          >
+            <path
+              d="M0,18 C95,46 215,0 390,24 L390,48 L0,48 Z"
+              fill="#474A51"
+              fillOpacity="0.22"
+            />
+            <path
+              d="M0,26 C115,50 250,6 390,30 L390,48 L0,48 Z"
+              fill="#27292E"
+            />
+          </svg>
+        </header>
 
-        <div className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 shadow-lg border border-zinc-200/80 dark:border-zinc-800">
-          {/* Segmented Mode Switch */}
-          <div className="grid grid-cols-2 gap-1 p-1 bg-zinc-100 dark:bg-zinc-900 rounded-lg mb-3">
-            <button
-              type="button"
-              onClick={() => {
-                setModo('login');
-                setErro('');
-              }}
-              className={`py-2 px-2 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                modo === 'login'
-                  ? 'bg-white dark:bg-zinc-800 text-[#111827] dark:text-white shadow-sm'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              <LogIn className="w-3.5 h-3.5 shrink-0" />
-              <span>Entrar</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setModo('primeiro_acesso');
-                setErro('');
-              }}
-              className={`py-2 px-2 text-xs font-semibold rounded-md flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-                modo === 'primeiro_acesso'
-                  ? 'bg-white dark:bg-zinc-800 text-[#111827] dark:text-white shadow-sm'
-                  : 'text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              <UserPlus className="w-3.5 h-3.5 shrink-0" />
-              <span>Primeiro Acesso</span>
-            </button>
+        {/* Corpo Contínuo em Degradê Grafite -> Preto (#27292E -> #09090B) */}
+        <main className="flex-1 flex flex-col justify-between px-6 pt-2 pb-7 space-y-5 bg-gradient-to-b from-[#27292E] via-[#181A1F] to-[#09090B]">
+          <div className="space-y-4">
+            <PWAInstallBannerCard />
+
+            {/* Abas Entrar / Primeiro Acesso em Pílula Escura */}
+            <div className="grid grid-cols-2 gap-1 p-1 bg-[#09090B]/60 border border-[#474A51]/40 rounded-full">
+              <button
+                type="button"
+                onClick={() => {
+                  setModo('login');
+                  setErro('');
+                }}
+                className={`min-h-[44px] py-2 px-3 text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  modo === 'login'
+                    ? 'bg-[#DC2626] text-white shadow-md shadow-red-600/30'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
+                <span>Entrar</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setModo('primeiro_acesso');
+                  setErro('');
+                }}
+                className={`min-h-[44px] py-2 px-3 text-xs font-bold rounded-full flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  modo === 'primeiro_acesso'
+                    ? 'bg-[#DC2626] text-white shadow-md shadow-red-600/30'
+                    : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                <UserPlus className="w-3.5 h-3.5 shrink-0" />
+                <span>Primeiro Acesso</span>
+              </button>
+            </div>
+
+            {erro && (
+              <div
+                role="alert"
+                className="rounded-xl bg-red-950/60 border border-[#DC2626]/50 px-3.5 py-2.5 text-xs text-red-200 font-medium"
+              >
+                {erro}
+              </div>
+            )}
           </div>
 
-          {erro && (
-            <div className="mb-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-              {erro}
-            </div>
-          )}
-
           {modo === 'login' ? (
-            <form onSubmit={handleSubmitLogin} className="space-y-3">
-              <div>
-                <h2 className="text-sm font-bold text-[#111827] dark:text-white">
-                  Acesso do Colaborador
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Informe seu e-mail e senha para registrar o ponto.
-                </p>
-              </div>
+            <form
+              onSubmit={handleSubmitLogin}
+              className="flex-1 flex flex-col justify-between space-y-5 pt-1"
+            >
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-base font-bold text-white">
+                    Acesso do Colaborador
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Informe seu e-mail e senha para registrar o ponto.
+                  </p>
+                </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Unidade selecionada
-                </label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {([
-                    { value: 'Recife', label: 'Recife' },
-                    { value: 'Jaboatão', label: 'Jaboatão' },
-                    { value: 'Ambas', label: 'Ambas' },
-                  ] as { value: Lotacao; label: string }[]).map((opt) => (
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-2">
+                    Unidade selecionada
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { value: 'Recife', label: 'Recife' },
+                      { value: 'Jaboatão', label: 'Jaboatão' },
+                      { value: 'Ambas', label: 'Ambas' },
+                    ] as { value: Lotacao; label: string }[]).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setUnidadeLogin(opt.value)}
+                        className={`min-h-[44px] py-2 px-2.5 rounded-full text-xs border transition-all cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap shrink-0 ${
+                          unidadeLogin === opt.value
+                            ? 'bg-[#DC2626] border-[#DC2626] text-white font-bold shadow-md shadow-red-600/25'
+                            : 'bg-[#09090B]/50 border-[#474A51]/50 text-zinc-300 font-medium hover:border-zinc-400/60 hover:text-white'
+                        }`}
+                      >
+                        <MapPin className="w-3.5 h-3.5 shrink-0" />
+                        <span>{opt.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    E-mail
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      required
+                      value={emailLogin}
+                      onChange={(e) => setEmailLogin(e.target.value)}
+                      placeholder="colaborador@hellcife.com.br"
+                      className="w-full min-h-[46px] pl-10 pr-3.5 py-3 text-xs rounded-xl bg-[#09090B]/65 border border-[#474A51]/60 text-white placeholder-zinc-400 focus:outline-none focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]/50 transition-colors"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Senha
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showPassLogin ? 'text' : 'password'}
+                      required
+                      value={senhaLogin}
+                      onChange={(e) => setSenhaLogin(e.target.value)}
+                      placeholder="Sua senha"
+                      className="w-full min-h-[46px] pl-10 pr-11 py-3 text-xs rounded-xl bg-[#09090B]/65 border border-[#474A51]/60 text-white placeholder-zinc-400 focus:outline-none focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]/50 transition-colors"
+                    />
                     <button
-                      key={opt.value}
                       type="button"
-                      onClick={() => setUnidadeLogin(opt.value)}
-                      className={`py-2 px-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
-                        unidadeLogin === opt.value
-                          ? 'border-[#DC2626] bg-red-50 dark:bg-red-950/30 text-[#DC2626]'
-                          : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
-                      }`}
+                      onClick={() => setShowPassLogin((v) => !v)}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
+                      aria-label="Mostrar senha"
                     >
-                      <MapPin className="w-3.5 h-3.5 shrink-0" />
-                      <span>{opt.label}</span>
+                      {showPassLogin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
-                  ))}
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  E-mail
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    value={emailLogin}
-                    onChange={(e) => setEmailLogin(e.target.value)}
-                    placeholder="colaborador@hellcife.com.br"
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-[#111827] dark:text-white focus:outline-none focus:border-[#DC2626]"
-                  />
-                </div>
+              <div className="pt-2 space-y-2.5">
+                <button
+                  type="submit"
+                  className="w-full py-3.5 px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] active:scale-[0.99] text-white text-xs font-bold tracking-wider transition-all cursor-pointer min-h-[48px] shadow-lg shadow-red-600/30"
+                >
+                  ENTRAR NO SISTEMA
+                </button>
+
+                {colaboradores.length === 0 && (
+                  <p className="text-xs text-center text-zinc-400">
+                    Nenhum colaborador cadastrado ainda. Toque em{' '}
+                    <button
+                      type="button"
+                      onClick={() => setModo('primeiro_acesso')}
+                      className="font-semibold text-[#DC2626] underline cursor-pointer"
+                    >
+                      Primeiro Acesso
+                    </button>
+                    .
+                  </p>
+                )}
               </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Senha
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassLogin ? 'text' : 'password'}
-                    required
-                    value={senhaLogin}
-                    onChange={(e) => setSenhaLogin(e.target.value)}
-                    placeholder="Sua senha"
-                    className="w-full pl-9 pr-9 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-[#111827] dark:text-white focus:outline-none focus:border-[#DC2626]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassLogin((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
-                    aria-label="Mostrar senha"
-                  >
-                    {showPassLogin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 px-4 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold tracking-wide transition-colors cursor-pointer min-h-[44px]"
-              >
-                ENTRAR NO SISTEMA
-              </button>
-
-              {colaboradores.length === 0 && (
-                <p className="text-xs text-center text-zinc-500 dark:text-zinc-400">
-                  Nenhum colaborador cadastrado ainda. Toque em{' '}
-                  <button
-                    type="button"
-                    onClick={() => setModo('primeiro_acesso')}
-                    className="font-semibold text-[#DC2626] underline cursor-pointer"
-                  >
-                    Primeiro Acesso
-                  </button>
-                  .
-                </p>
-              )}
             </form>
           ) : (
-            <form onSubmit={handleSubmitCadastro} className="space-y-2.5">
-              <div>
-                <h2 className="text-sm font-bold text-[#111827] dark:text-white">
-                  Primeiro Acesso · Cadastro Inicial
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  Preencha seus dados para criar seu acesso de Colaborador.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Nome Completo
-                </label>
-                <div className="relative">
-                  <User className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={nome}
-                    onChange={(e) => setNome(e.target.value)}
-                    placeholder="Nome completo"
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-[#111827] dark:text-white focus:outline-none focus:border-[#DC2626]"
-                  />
+            <form
+              onSubmit={handleSubmitCadastro}
+              className="flex-1 flex flex-col justify-between space-y-4 pt-1"
+            >
+              <div className="space-y-3">
+                <div>
+                  <h2 className="text-base font-bold text-white">
+                    Primeiro Acesso · Cadastro Inicial
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Preencha seus dados para criar seu acesso de Colaborador.
+                  </p>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  E-mail
-                </label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="email@empresa.com.br"
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-[#111827] dark:text-white focus:outline-none focus:border-[#DC2626]"
-                  />
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                    Nome Completo
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      required
+                      value={nome}
+                      onChange={(e) => setNome(e.target.value)}
+                      placeholder="Nome completo"
+                      className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-xs rounded-xl bg-[#09090B]/65 border border-[#474A51]/60 text-white placeholder-zinc-400 focus:outline-none focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]/50 transition-colors"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Senha
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassCadastro ? 'text' : 'password'}
-                    required
-                    value={senha}
-                    onChange={(e) => setSenha(e.target.value)}
-                    placeholder="Crie uma senha"
-                    className="w-full pl-9 pr-9 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-[#111827] dark:text-white focus:outline-none focus:border-[#DC2626]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassCadastro((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
-                    aria-label="Mostrar senha"
-                  >
-                    {showPassCadastro ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                    E-mail
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="email@empresa.com.br"
+                      className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-xs rounded-xl bg-[#09090B]/65 border border-[#474A51]/60 text-white placeholder-zinc-400 focus:outline-none focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]/50 transition-colors"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Função / Cargo
-                </label>
-                <div className="relative">
-                  <Briefcase className="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={funcao}
-                    onChange={(e) => setFuncao(e.target.value)}
-                    placeholder="Ex.: Vendedor, Estoque, Gerência"
-                    className="w-full pl-9 pr-3 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 text-[#111827] dark:text-white focus:outline-none focus:border-[#DC2626]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Lotação
-                </label>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {([
-                    { value: 'Recife', label: 'Recife' },
-                    { value: 'Jaboatão', label: 'Jaboatão' },
-                    { value: 'Ambas', label: 'Ambas' },
-                  ] as { value: Lotacao; label: string }[]).map((opt) => (
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                    Senha
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showPassCadastro ? 'text' : 'password'}
+                      required
+                      value={senha}
+                      onChange={(e) => setSenha(e.target.value)}
+                      placeholder="Crie uma senha"
+                      className="w-full min-h-[44px] pl-10 pr-11 py-2.5 text-xs rounded-xl bg-[#09090B]/65 border border-[#474A51]/60 text-white placeholder-zinc-400 focus:outline-none focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]/50 transition-colors"
+                    />
                     <button
-                      key={opt.value}
                       type="button"
-                      onClick={() => setLotacao(opt.value)}
-                      className={`py-2 px-2 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                        lotacao === opt.value
-                          ? 'border-[#DC2626] bg-red-50 dark:bg-red-950/30 text-[#DC2626]'
-                          : 'border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300'
-                      }`}
+                      onClick={() => setShowPassCadastro((v) => !v)}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer"
+                      aria-label="Mostrar senha"
                     >
-                      {opt.label}
+                      {showPassCadastro ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
-                  ))}
+                  </div>
                 </div>
-                <p className="mt-1 text-[11px] text-zinc-500 dark:text-zinc-400">
-                  {lotacao === 'Ambas'
-                    ? 'Ambas: o colaborador atua nas duas unidades (Recife e Jaboatão).'
-                    : `Unidade fixa: ${lotacao}.`}
-                </p>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1">
+                    Função / Cargo
+                  </label>
+                  <div className="relative">
+                    <Briefcase className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      required
+                      value={funcao}
+                      onChange={(e) => setFuncao(e.target.value)}
+                      placeholder="Ex.: Vendedor, Estoque, Gerência"
+                      className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 text-xs rounded-xl bg-[#09090B]/65 border border-[#474A51]/60 text-white placeholder-zinc-400 focus:outline-none focus:border-[#DC2626] focus:ring-1 focus:ring-[#DC2626]/50 transition-colors"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-300 mb-1.5">
+                    Lotação
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { value: 'Recife', label: 'Recife' },
+                      { value: 'Jaboatão', label: 'Jaboatão' },
+                      { value: 'Ambas', label: 'Ambas' },
+                    ] as { value: Lotacao; label: string }[]).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setLotacao(opt.value)}
+                        className={`min-h-[44px] py-2 px-2.5 rounded-full text-xs border transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                          lotacao === opt.value
+                            ? 'bg-[#DC2626] border-[#DC2626] text-white font-bold shadow-md shadow-red-600/25'
+                            : 'bg-[#09090B]/50 border-[#474A51]/50 text-zinc-300 font-medium hover:border-zinc-400/60 hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-zinc-400">
+                    {lotacao === 'Ambas'
+                      ? 'Ambas: o colaborador atua nas duas unidades (Recife e Jaboatão).'
+                      : `Unidade fixa: ${lotacao}.`}
+                  </p>
+                </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={salvandoCadastro}
-                className="w-full py-2.5 px-4 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold tracking-wide transition-colors cursor-pointer min-h-[44px] disabled:opacity-60"
-              >
-                {salvandoCadastro ? 'SALVANDO NO SUPABASE...' : 'CONCLUIR CADASTRO E ENTRAR'}
-              </button>
+              <div className="pt-2">
+                <button
+                  type="submit"
+                  disabled={salvandoCadastro}
+                  className="w-full py-3.5 px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] active:scale-[0.99] text-white text-xs font-bold tracking-wider transition-all cursor-pointer min-h-[48px] shadow-lg shadow-red-600/30 disabled:opacity-60"
+                >
+                  {salvandoCadastro ? 'SALVANDO NO SUPABASE...' : 'CONCLUIR CADASTRO E ENTRAR'}
+                </button>
+              </div>
             </form>
           )}
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   );
 };
