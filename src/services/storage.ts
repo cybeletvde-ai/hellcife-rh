@@ -12,6 +12,19 @@ const KEYS = {
 
 export const DEFAULT_JORNADAS: JornadaTemplate[] = [
   {
+    id: 'jornada-40h',
+    nome: 'Escala 5×2 Padrão Hellcife (40h Semanais · 200h/mês)',
+    horasSemanais: 40,
+    segSexEntrada: '09:00',
+    segSexSaida: '18:00',
+    segSexCargaMin: 480,
+    intervaloMin: 60,
+    sabadoAtivo: false,
+    sabadoEntrada: '00:00',
+    sabadoSaida: '00:00',
+    sabadoCargaMin: 0,
+  },
+  {
     id: 'jornada-44h',
     nome: 'Comercial 44h Semanais (Seg–Sex 08h + Sáb 04h)',
     horasSemanais: 44,
@@ -23,19 +36,6 @@ export const DEFAULT_JORNADAS: JornadaTemplate[] = [
     sabadoEntrada: '09:00',
     sabadoSaida: '13:00',
     sabadoCargaMin: 240,
-  },
-  {
-    id: 'jornada-40h',
-    nome: 'Administrativa 40h Semanais (Seg–Sex 08h)',
-    horasSemanais: 40,
-    segSexEntrada: '09:00',
-    segSexSaida: '18:00',
-    segSexCargaMin: 480,
-    intervaloMin: 60,
-    sabadoAtivo: false,
-    sabadoEntrada: '00:00',
-    sabadoSaida: '00:00',
-    sabadoCargaMin: 0,
   },
   {
     id: 'jornada-36h',

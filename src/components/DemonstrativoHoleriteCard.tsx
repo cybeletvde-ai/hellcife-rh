@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Download } from 'lucide-react';
 import {
+  CARGA_SEMANAL_OFICIAL_HORAS,
   Colaborador,
   ConfiguracaoEmpresa,
+  DIVISOR_MENSAL_OFICIAL,
   HoleriteCalculado,
   HoleriteConfigurado,
   ResumoMensalColaborador,
@@ -118,6 +120,11 @@ export const DemonstrativoHoleriteCard: React.FC<DemonstrativoHoleriteCardProps>
 
   const fgtsMes = Number((baseInssFinal * 0.08).toFixed(2));
   const baseIrrf = Math.max(0, Number((baseInssFinal - inssFinal).toFixed(2)));
+  const cargaMensal = holerite.divisorHoras || DIVISOR_MENSAL_OFICIAL;
+  const salarioHoraExibir =
+    holerite.valorHoraNormal > 0
+      ? holerite.valorHoraNormal
+      : colaborador.salarioBase / cargaMensal;
   const competenciaLabel = formatCompetenciaBR(mes);
 
   const bloqueadoPorLiberacao =
@@ -327,7 +334,7 @@ export const DemonstrativoHoleriteCard: React.FC<DemonstrativoHoleriteCardProps>
                   <tr>
                     <td className="py-1.5 px-1.5 font-medium">Salário Base</td>
                     <td className="py-1.5 px-1 text-right font-mono tabular-nums text-zinc-500 print-text-muted">
-                      30d
+                      {cargaMensal}h
                     </td>
                     <td className="py-1.5 px-1.5 text-right font-mono tabular-nums font-semibold">
                       {formatBRL(holerite.salarioBase)}
@@ -522,12 +529,28 @@ export const DemonstrativoHoleriteCard: React.FC<DemonstrativoHoleriteCardProps>
           </span>
         </div>
 
-        {/* Bases de Cálculo (INSS, FGTS, IRRF) */}
+        {/* Bases de Cálculo (INSS, FGTS, IRRF) + Carga Mensal & Salário Hora */}
         <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 mb-3 print-box">
           <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-1.5 print-text-muted">
             Bases de Cálculo &amp; Encargos
           </div>
-          <div className="grid grid-cols-2 gap-2 text-[11px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+            <div>
+              <span className="block text-[10px] text-zinc-500 dark:text-zinc-400 print-text-muted">
+                Carga Mensal
+              </span>
+              <span className="font-mono tabular-nums font-semibold">
+                {cargaMensal}h ({CARGA_SEMANAL_OFICIAL_HORAS}h/sem)
+              </span>
+            </div>
+            <div>
+              <span className="block text-[10px] text-zinc-500 dark:text-zinc-400 print-text-muted">
+                Salário Hora (÷ {cargaMensal}h)
+              </span>
+              <span className="font-mono tabular-nums font-semibold">
+                {formatBRL(salarioHoraExibir)}
+              </span>
+            </div>
             <div>
               <span className="block text-[10px] text-zinc-500 dark:text-zinc-400 print-text-muted">
                 Base Cálc. INSS

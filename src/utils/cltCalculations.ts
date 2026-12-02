@@ -3,6 +3,7 @@ import {
   Atestado,
   Colaborador,
   ConfiguracaoEmpresa,
+  DIVISOR_MENSAL_OFICIAL,
   DiaEspelho,
   FaixaINSSDetalhe,
   Feriado,
@@ -17,7 +18,6 @@ import {
   Unidade,
   calcularIntervaloDiaGradeMin,
   calcularMinutosDiaGrade,
-  calcularMinutosSemanaGrade,
   getDiaGradePorDataIdx,
 } from '../types/rh';
 
@@ -529,13 +529,10 @@ export function calcularIRRF2026(baseCalculo: number): number {
 export function calcularHoleriteMensal(
   colab: Colaborador,
   resumo: ResumoMensalColaborador,
-  jornada: JornadaTemplate,
+  _jornada: JornadaTemplate,
   config: ConfiguracaoEmpresa
 ): HoleriteCalculado {
-  const horasSemanaisEfetivas = colab.gradeSemanal
-    ? calcularMinutosSemanaGrade(colab.gradeSemanal) / 60
-    : jornada.horasSemanais;
-  const divisorHoras = Math.round((horasSemanaisEfetivas / 6) * 30) || 220;
+  const divisorHoras = DIVISOR_MENSAL_OFICIAL; // Divisor oficial 200h mensais (40h/sem)
   const valorHoraNormal = colab.salarioBase / divisorHoras;
 
   const valorExtra50 = Number(((resumo.totalMinExtra50 / 60) * valorHoraNormal * 1.5).toFixed(2));
@@ -594,6 +591,7 @@ export function calcularHoleriteMensal(
     mes: resumo.mes,
     colaborador: colab,
     resumo,
+    divisorHoras,
     valorHoraNormal,
     salarioBase: colab.salarioBase,
     valorExtra50,

@@ -53,15 +53,38 @@ export const ORDEM_DIAS_SEMANA: {
   { key: 'dom', label: 'Domingo', curto: 'Dom', jsDay: 0 },
 ];
 
-export const DEFAULT_GRADE_SEMANAL: GradeSemanal = {
-  seg: { ativo: true, entrada: '09:00', saidaAlmoco: '13:00', retornoAlmoco: '14:00', saida: '18:00' },
-  ter: { ativo: true, entrada: '09:00', saidaAlmoco: '13:00', retornoAlmoco: '14:00', saida: '18:00' },
-  qua: { ativo: true, entrada: '09:00', saidaAlmoco: '13:00', retornoAlmoco: '14:00', saida: '18:00' },
-  qui: { ativo: true, entrada: '09:00', saidaAlmoco: '13:00', retornoAlmoco: '14:00', saida: '18:00' },
-  sex: { ativo: true, entrada: '09:00', saidaAlmoco: '13:00', retornoAlmoco: '14:00', saida: '18:00' },
-  sab: { ativo: true, entrada: '09:00', saidaAlmoco: '', retornoAlmoco: '', saida: '13:00' },
-  dom: { ativo: false, entrada: '09:00', saidaAlmoco: '13:00', retornoAlmoco: '14:00', saida: '18:00' },
+export const DIVISOR_MENSAL_OFICIAL = 200;
+export const CARGA_SEMANAL_OFICIAL_HORAS = 40;
+
+export type FolgaSemana5x2 = 'ter' | 'qua' | 'qui' | 'sex';
+
+export const OPCOES_FOLGA_5X2: { key: FolgaSemana5x2; label: string }[] = [
+  { key: 'ter', label: 'Terça-feira (+ Domingo)' },
+  { key: 'qua', label: 'Quarta-feira (+ Domingo)' },
+  { key: 'qui', label: 'Quinta-feira (+ Domingo)' },
+  { key: 'sex', label: 'Sexta-feira (+ Domingo)' },
+];
+
+const TURNO_PADRAO_8H: Omit<HorarioDiaSemana, 'ativo'> = {
+  entrada: '09:00',
+  saidaAlmoco: '13:00',
+  retornoAlmoco: '14:00',
+  saida: '18:00',
 };
+
+export function criarGradePadrao5x2(folgaSemana: FolgaSemana5x2 = 'ter'): GradeSemanal {
+  return {
+    seg: { ativo: true, ...TURNO_PADRAO_8H },
+    ter: { ativo: folgaSemana !== 'ter', ...TURNO_PADRAO_8H },
+    qua: { ativo: folgaSemana !== 'qua', ...TURNO_PADRAO_8H },
+    qui: { ativo: folgaSemana !== 'qui', ...TURNO_PADRAO_8H },
+    sex: { ativo: folgaSemana !== 'sex', ...TURNO_PADRAO_8H },
+    sab: { ativo: true, ...TURNO_PADRAO_8H },
+    dom: { ativo: false, ...TURNO_PADRAO_8H },
+  };
+}
+
+export const DEFAULT_GRADE_SEMANAL: GradeSemanal = criarGradePadrao5x2('ter');
 
 function hhmmToMin(hhmm: string): number | null {
   if (!hhmm || !hhmm.includes(':')) return null;
@@ -389,6 +412,7 @@ export interface HoleriteCalculado {
   mes: string;
   colaborador: Colaborador;
   resumo: ResumoMensalColaborador;
+  divisorHoras: number;
   valorHoraNormal: number;
   salarioBase: number;
   valorExtra50: number;

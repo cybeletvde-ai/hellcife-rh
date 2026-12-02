@@ -108,7 +108,7 @@ function rowToColaborador(r: Record<string, any>): Colaborador {
     salarioBase: Number(r.salario_base ?? 1621),
     vaDiario: Number(r.va_diario ?? 0),
     vtDiario: Number(r.vt_diario ?? 0),
-    jornadaId: String(r.jornada_id || 'jornada-44h'),
+    jornadaId: String(r.jornada_id || 'jornada-40h'),
     gradeSemanal: parseGradeSemanal(r.grade_semanal),
     biometriaCredentialId: r.biometria_credential_id ? String(r.biometria_credential_id) : undefined,
     biometriaDispositivo: r.biometria_dispositivo ? String(r.biometria_dispositivo) : undefined,

@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Bell,
   Building2,
+  CalendarCheck2,
   Camera,
   Clock,
   Copy,
@@ -18,20 +19,25 @@ import {
   UserX,
 } from 'lucide-react';
 import {
+  CARGA_SEMANAL_OFICIAL_HORAS,
   Colaborador,
   ConfiguracaoEmpresa,
   DEFAULT_GRADE_SEMANAL,
+  DIVISOR_MENSAL_OFICIAL,
   DiaSemanaKey,
   Feriado,
+  FolgaSemana5x2,
   GradeSemanal,
   HorarioDiaSemana,
   JornadaTemplate,
   Lotacao,
+  OPCOES_FOLGA_5X2,
   ORDEM_DIAS_SEMANA,
   Unidade,
   calcularMinutosDiaGrade,
   calcularMinutosSemanaGrade,
   cloneGradeSemanal,
+  criarGradePadrao5x2,
   temPermissaoGestao,
 } from '../../types/rh';
 import {
@@ -82,6 +88,8 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
   const [erroFoto, setErroFoto] = useState('');
   const fotoInputRef = useRef<HTMLInputElement | null>(null);
   const [replicadoMsg, setReplicadoMsg] = useState(false);
+  const [folgaSemana5x2, setFolgaSemana5x2] = useState<FolgaSemana5x2>('ter');
+  const [padrao5x2AplicadoMsg, setPadrao5x2AplicadoMsg] = useState(false);
   const [erro, setErro] = useState('');
 
   const gradeFromJornadaTemplate = (j?: JornadaTemplate): GradeSemanal => {
@@ -125,6 +133,8 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
     setVaDiario('');
     setVtDiario('');
     setGradeSemanal(cloneGradeSemanal(DEFAULT_GRADE_SEMANAL));
+    setFolgaSemana5x2('ter');
+    setPadrao5x2AplicadoMsg(false);
     setFotoUrl('');
     setErroFoto('');
     setReplicadoMsg(false);
@@ -148,10 +158,16 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
     setVtDiario(c.vtDiario !== undefined && c.vtDiario !== null ? String(c.vtDiario) : '0');
     if (c.gradeSemanal) {
       setGradeSemanal(cloneGradeSemanal(c.gradeSemanal));
+      const folgaDetectada = (['ter', 'qua', 'qui', 'sex'] as FolgaSemana5x2[]).find(
+        (d) => c.gradeSemanal && c.gradeSemanal[d] && !c.gradeSemanal[d].ativo
+      );
+      setFolgaSemana5x2(folgaDetectada || 'ter');
     } else {
       const tpl = jornadas.find((j) => j.id === c.jornadaId) || jornadas[0];
       setGradeSemanal(gradeFromJornadaTemplate(tpl));
+      setFolgaSemana5x2('ter');
     }
+    setPadrao5x2AplicadoMsg(false);
     setFotoUrl(c.fotoUrl || '');
     setErroFoto('');
     setReplicadoMsg(false);
@@ -206,7 +222,18 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
     setTimeout(() => setReplicadoMsg(false), 2000);
   };
 
+  const aplicarPadrao5x2 = (folga: FolgaSemana5x2 = folgaSemana5x2) => {
+    setFolgaSemana5x2(folga);
+    setGradeSemanal(criarGradePadrao5x2(folga));
+    setPadrao5x2AplicadoMsg(true);
+    setTimeout(() => setPadrao5x2AplicadoMsg(false), 2600);
+  };
+
   const cargaSemanalMin = calcularMinutosSemanaGrade(gradeSemanal);
+  const salarioBaseNum = Math.max(0, parseFloat(salarioBase.replace(',', '.')) || 0);
+  const valorHoraNormalLive = salarioBaseNum / DIVISOR_MENSAL_OFICIAL;
+  const valorExtra50Live = valorHoraNormalLive * 1.5;
+  const valorExtra100Live = valorHoraNormalLive * 2;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,7 +267,9 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
     const jornadaDerivada =
       horasSemanais <= 36
         ? jornadas.find((j) => j.horasSemanais <= 36)?.id || 'jornada-36h'
-        : jornadas.find((j) => j.horasSemanais > 36)?.id || 'jornada-44h';
+        : horasSemanais <= 40
+          ? jornadas.find((j) => j.horasSemanais === 40)?.id || 'jornada-40h'
+          : jornadas.find((j) => j.horasSemanais > 40)?.id || 'jornada-44h';
 
     const registro: Colaborador = {
       id: editandoId || `col-${Date.now()}`,
@@ -256,7 +285,7 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
       salarioBase: parseFloat(salarioBase.replace(',', '.')) || 1621,
       vaDiario: vaParsed,
       vtDiario: vtParsed,
-      jornadaId: existente?.jornadaId || jornadaDerivada,
+      jornadaId: jornadaDerivada,
       gradeSemanal: cloneGradeSemanal(gradeSemanal),
       fotoUrl: fotoUrl.trim() ? fotoUrl : undefined,
       biometriaCredentialId: existente?.biometriaCredentialId,
@@ -482,6 +511,53 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
               </div>
             </div>
 
+            {/* Cartão em Tempo Real: Valor da Hora (Divisor Oficial 200h / 40h sem) */}
+            <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/80 p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                  Cálculo Automático da Hora (Hellcife 5×2)
+                </span>
+                <span className="text-[10px] font-mono tabular-nums font-bold text-[#DC2626]">
+                  Divisor Mensal: {DIVISOR_MENSAL_OFICIAL}h ({CARGA_SEMANAL_OFICIAL_HORAS}h/sem)
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-2">
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                    Valor da Hora Normal
+                  </div>
+                  <div className="text-sm font-mono tabular-nums font-extrabold text-[#111827] dark:text-white mt-0.5">
+                    {formatBRL(valorHoraNormalLive)}
+                  </div>
+                  <div className="text-[10px] font-mono text-zinc-400">
+                    Salário Base ÷ {DIVISOR_MENSAL_OFICIAL}
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-2">
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                    Valor Hora Extra 50%
+                  </div>
+                  <div className="text-sm font-mono tabular-nums font-extrabold text-amber-700 dark:text-amber-400 mt-0.5">
+                    {formatBRL(valorExtra50Live)}
+                  </div>
+                  <div className="text-[10px] font-mono text-zinc-400">
+                    Hora Normal × 1,5
+                  </div>
+                </div>
+                <div className="rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200/80 dark:border-zinc-800 p-2">
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                    Hora Extra 100% (Dom/Fer)
+                  </div>
+                  <div className="text-sm font-mono tabular-nums font-extrabold text-[#DC2626] mt-0.5">
+                    {formatBRL(valorExtra100Live)}
+                  </div>
+                  <div className="text-[10px] font-mono text-zinc-400">
+                    Hora Normal × 2
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="block text-[10px] text-zinc-500 mb-0.5">
@@ -528,6 +604,47 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
                 <span className="font-mono tabular-nums text-[11px] font-bold text-[#DC2626] shrink-0">
                   {formatMinutesToHHMM(cargaSemanalMin)} / sem
                 </span>
+              </div>
+
+              <div className="rounded-xl border border-red-200/80 dark:border-red-900/50 bg-red-50/60 dark:bg-red-950/20 p-2.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-[#111827] dark:text-zinc-100">
+                    Padrão Hellcife 5×2 ({CARGA_SEMANAL_OFICIAL_HORAS}h/sem · {DIVISOR_MENSAL_OFICIAL}h/mês)
+                  </span>
+                  <span className="text-[10px] font-mono text-zinc-500 dark:text-zinc-400">
+                    5 dias de 08h00 + 2 folgas
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-zinc-600 dark:text-zinc-300 mb-0.5">
+                      Folga da Semana (além do Domingo fixo)
+                    </label>
+                    <select
+                      value={folgaSemana5x2}
+                      onChange={(e) => aplicarPadrao5x2(e.target.value as FolgaSemana5x2)}
+                      className="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs font-medium"
+                    >
+                      {OPCOES_FOLGA_5X2.map((op) => (
+                        <option key={op.key} value={op.key}>
+                          {op.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => aplicarPadrao5x2(folgaSemana5x2)}
+                    className="w-full py-1.5 px-2.5 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors min-h-[34px]"
+                  >
+                    <CalendarCheck2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {padrao5x2AplicadoMsg
+                        ? 'Padrão 5×2 (40h/sem · 200h/mês) aplicado!'
+                        : 'Aplicar Padrão 5×2 (09:00–13:00 / 14:00–18:00)'}
+                    </span>
+                  </button>
+                </div>
               </div>
 
               <button
@@ -1214,7 +1331,7 @@ export const ImportarNotificacoesView: React.FC<ImportarNotificacoesProps> = ({
           salarioBase: parseFloat((sal || '1621').replace(',', '.')) || 1621,
           vaDiario: Math.min(100, Math.max(0, parseFloat((va || '0').replace(',', '.')) || 0)),
           vtDiario: Math.min(100, Math.max(0, parseFloat((vt || '0').replace(',', '.')) || 0)),
-          jornadaId: 'jornada-44h',
+          jornadaId: 'jornada-40h',
           gradeSemanal: cloneGradeSemanal(DEFAULT_GRADE_SEMANAL),
           ativo: true,
           criadoEm: new Date().toISOString(),

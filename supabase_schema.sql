@@ -7,15 +7,15 @@
 CREATE TABLE IF NOT EXISTS public.jornadas_template (
   id TEXT PRIMARY KEY,
   nome TEXT NOT NULL,
-  horas_semanais INTEGER NOT NULL DEFAULT 44,
+  horas_semanais INTEGER NOT NULL DEFAULT 40,
   seg_sex_entrada TEXT NOT NULL DEFAULT '09:00',
   seg_sex_saida TEXT NOT NULL DEFAULT '18:00',
   seg_sex_carga_min INTEGER NOT NULL DEFAULT 480,
   intervalo_min INTEGER NOT NULL DEFAULT 60,
   sabado_ativo BOOLEAN NOT NULL DEFAULT true,
   sabado_entrada TEXT NOT NULL DEFAULT '09:00',
-  sabado_saida TEXT NOT NULL DEFAULT '13:00',
-  sabado_carga_min INTEGER NOT NULL DEFAULT 240
+  sabado_saida TEXT NOT NULL DEFAULT '18:00',
+  sabado_carga_min INTEGER NOT NULL DEFAULT 480
 );
 
 -- 2. Colaboradores
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS public.colaboradores (
   salario_base NUMERIC(12, 2) NOT NULL DEFAULT 1621.00,
   va_diario NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
   vt_diario NUMERIC(10, 2) NOT NULL DEFAULT 0.00,
-  jornada_id TEXT NOT NULL DEFAULT 'jornada-44h',
+  jornada_id TEXT NOT NULL DEFAULT 'jornada-40h',
   grade_semanal JSONB,
   biometria_credential_id TEXT,
   biometria_dispositivo TEXT,

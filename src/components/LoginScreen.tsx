@@ -124,7 +124,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       salarioBase: 1621.0,
       vaDiario: 0,
       vtDiario: 0,
-      jornadaId: 'jornada-44h',
+      jornadaId: 'jornada-40h',
       gradeSemanal: cloneGradeSemanal(DEFAULT_GRADE_SEMANAL),
       ativo: true,
       criadoEm: new Date().toISOString(),
@@ -160,7 +160,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             <span className="text-white">RH+</span>
           </div>
           <h1 className="relative z-10 mt-1.5 text-xs font-medium text-zinc-400 tracking-wide">
-            Hellcife - Sistema de Ponto e RH
+            Sistema de Ponto e RH
           </h1>
 
           {/* Onda orgânica SVG suave conectando o topo ao corpo contínuo em degradê */}

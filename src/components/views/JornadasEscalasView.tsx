@@ -6,6 +6,7 @@ import {
   Colaborador,
   ConfiguracaoEmpresa,
   DEFAULT_GRADE_SEMANAL,
+  DIVISOR_MENSAL_OFICIAL,
   Feriado,
   FeriasProgramacao,
   JornadaTemplate,
@@ -17,6 +18,7 @@ import {
 } from '../../types/rh';
 import {
   calcularEspelhoMensal,
+  formatBRL,
   formatMinutesToHHMM,
   getCurrentMonthStr,
 } from '../../utils/cltCalculations';
@@ -129,6 +131,12 @@ export const JornadasView: React.FC<JornadasViewProps> = ({ colaborador, jornada
               </div>
             );
           })}
+          <div className="py-2 flex items-center justify-between gap-2">
+            <span className="text-zinc-500 dark:text-zinc-400">Divisor Mensal · Salário Hora</span>
+            <span className="font-mono tabular-nums font-semibold text-[11px]">
+              {DIVISOR_MENSAL_OFICIAL}h/mês · {formatBRL(colaborador.salarioBase / DIVISOR_MENSAL_OFICIAL)}/h
+            </span>
+          </div>
           <div className="py-2 flex items-center justify-between gap-2">
             <span className="text-zinc-500 dark:text-zinc-400">Tolerância CLT (Art. 58 §1º)</span>
             <span className="font-mono tabular-nums font-semibold text-[11px]">

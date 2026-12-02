@@ -1,7 +1,9 @@
 import { jsPDF } from 'jspdf';
 import {
+  CARGA_SEMANAL_OFICIAL_HORAS,
   Colaborador,
   ConfiguracaoEmpresa,
+  DIVISOR_MENSAL_OFICIAL,
   HoleriteCalculado,
   HoleriteConfigurado,
   ResumoMensalColaborador,
@@ -132,6 +134,11 @@ export function gerarHoleritePDF({
 
   const fgtsMes = Number((baseInssFinal * 0.08).toFixed(2));
   const baseIrrf = Math.max(0, Number((baseInssFinal - inssFinal).toFixed(2)));
+  const cargaMensal = holerite.divisorHoras || DIVISOR_MENSAL_OFICIAL;
+  const salarioHoraExibir =
+    holerite.valorHoraNormal > 0
+      ? holerite.valorHoraNormal
+      : colaborador.salarioBase / cargaMensal;
 
   // -------------------------------------------------------------------------
   // 1. Cabeçalho Superior do Demonstrativo
@@ -319,7 +326,7 @@ export function gerarHoleritePDF({
   } else {
     linhas.push({
       descricao: 'Salário Base',
-      ref: '30d',
+      ref: `${cargaMensal}h`,
       vencimento: formatBRL(holerite.salarioBase),
     });
 
@@ -437,7 +444,7 @@ export function gerarHoleritePDF({
   // -------------------------------------------------------------------------
   // 5. Resumo de Bases / Encargos e Benefícios Externos
   // -------------------------------------------------------------------------
-  const baseBoxH = 26;
+  const baseBoxH = 35;
   doc.setDrawColor(200, 200, 205);
   doc.setFillColor(255, 255, 255);
   doc.rect(margin, y, contentWidth, baseBoxH, 'FD');
@@ -448,7 +455,21 @@ export function gerarHoleritePDF({
   doc.setTextColor(100, 116, 139);
   doc.text('BASES DE CÁLCULO, ENCARGOS E BENEFÍCIOS EXTERNOS', margin + 3, by);
 
-  by += 4.8;
+  by += 4.6;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.5);
+  doc.setTextColor(107, 114, 128);
+  doc.text('Carga Mensal', margin + 3, by);
+  doc.text(`Salário Hora (Base ÷ ${cargaMensal}h)`, margin + 62, by);
+
+  by += 3.8;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(8.5);
+  doc.setTextColor(17, 24, 39);
+  doc.text(`${cargaMensal}h (${CARGA_SEMANAL_OFICIAL_HORAS}h/sem · 5x2)`, margin + 3, by);
+  doc.text(formatBRL(salarioHoraExibir), margin + 62, by);
+
+  by += 5.0;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(107, 114, 128);

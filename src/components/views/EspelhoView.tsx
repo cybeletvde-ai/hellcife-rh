@@ -4,8 +4,10 @@ import { formatRecifeDateTimeBR } from '../../services/serverTime';
 import {
   AjusteEscala,
   Atestado,
+  CARGA_SEMANAL_OFICIAL_HORAS,
   Colaborador,
   ConfiguracaoEmpresa,
+  DIVISOR_MENSAL_OFICIAL,
   DiaEspelho,
   Feriado,
   FeriasProgramacao,
@@ -97,7 +99,7 @@ export const EspelhoView: React.FC<EspelhoViewProps> = ({
         </div>
 
         <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-2.5">
-          Lotação: <strong className="text-[#111827] dark:text-zinc-200">{colaborador.lotacao}</strong> · Tolerância CLT (5 min/marcação · 10 min/dia). Atrasos computados a partir da admissão ({formatDateBR(colaborador.dataAdmissao)}) e após o término do turno.
+          Lotação: <strong className="text-[#111827] dark:text-zinc-200">{colaborador.lotacao}</strong> · Jornada oficial: <strong className="text-[#111827] dark:text-zinc-200">{CARGA_SEMANAL_OFICIAL_HORAS}h/sem (divisor {DIVISOR_MENSAL_OFICIAL}h/mês)</strong> · Tolerância CLT (5 min/marcação · 10 min/dia). Atrasos computados a partir da admissão ({formatDateBR(colaborador.dataAdmissao)}) e após o término do turno.
         </p>
 
         <div className="grid grid-cols-3 gap-2 text-center bg-zinc-50 dark:bg-zinc-900 rounded-lg p-2 border border-zinc-200/60 dark:border-zinc-800">

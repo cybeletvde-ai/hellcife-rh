@@ -15,6 +15,7 @@ import {
   Atestado,
   Colaborador,
   ConfiguracaoEmpresa,
+  DIVISOR_MENSAL_OFICIAL,
   Feriado,
   FeriasProgramacao,
   HoleriteConfigurado,
@@ -92,7 +93,7 @@ function buildSugestoesRubricas(
     {
       id: 'salario_base',
       descricao: 'Salário Base',
-      referencia: '30d',
+      referencia: `${DIVISOR_MENSAL_OFICIAL}h`,
       valor: roundMoney(holeriteBase.salarioBase),
       selecionado: true,
       custom: false,
@@ -548,6 +549,14 @@ export const ConfiguracaoHoleriteView: React.FC<ConfiguracaoHoleriteViewProps> =
               Salário Cadastro:{' '}
               <strong className="text-[#111827] dark:text-zinc-200 font-mono">
                 {formatBRL(colabSelecionado.salarioBase)}
+              </strong>{' '}
+              · Carga Mensal:{' '}
+              <strong className="text-[#111827] dark:text-zinc-200 font-mono">
+                {DIVISOR_MENSAL_OFICIAL}h
+              </strong>{' '}
+              · Salário Hora:{' '}
+              <strong className="text-[#111827] dark:text-zinc-200 font-mono">
+                {formatBRL(colabSelecionado.salarioBase / DIVISOR_MENSAL_OFICIAL)}
               </strong>{' '}
               · VT diário:{' '}
               <strong className="text-[#111827] dark:text-zinc-200 font-mono">
