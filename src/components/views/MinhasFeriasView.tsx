@@ -5,22 +5,32 @@ import {
   CalendarRange,
   CheckCircle2,
   Clock,
+  Download,
   FileText,
   Plane,
   Umbrella,
   Wallet,
 } from 'lucide-react';
-import { Colaborador, FeriasProgramacao, StatusFerias } from '../../types/rh';
-import { formatDateBR } from '../../utils/cltCalculations';
+import {
+  Colaborador,
+  ConfiguracaoEmpresa,
+  FeriasProgramacao,
+  StatusFerias,
+  Unidade,
+} from '../../types/rh';
+import { formatBRL, formatDateBR } from '../../utils/cltCalculations';
 import { getEstimatedRecifeClock } from '../../services/serverTime';
 import {
   calcularSituacaoAquisitivaColaborador,
   getStatusEfetivoFerias,
 } from '../../utils/feriasClt';
+import { gerarReciboFeriasPDF } from '../../utils/feriasPdf';
 
 interface MinhasFeriasViewProps {
   colaborador: Colaborador;
   ferias: FeriasProgramacao[];
+  config: ConfiguracaoEmpresa;
+  unidadeAtiva: Unidade;
 }
 
 const STATUS_BADGE: Record<StatusFerias, { cls: string }> = {
@@ -41,6 +51,8 @@ const STATUS_BADGE: Record<StatusFerias, { cls: string }> = {
 export const MinhasFeriasView: React.FC<MinhasFeriasViewProps> = ({
   colaborador,
   ferias,
+  config,
+  unidadeAtiva,
 }) => {
   const hojeStr = getEstimatedRecifeClock().data;
 
@@ -274,6 +286,48 @@ export const MinhasFeriasView: React.FC<MinhasFeriasViewProps> = ({
                       </div>
                     </div>
                   </div>
+                </div>
+
+                {/* Resumo Financeiro e Botão Baixar Recibo de Férias (PDF) */}
+                <div className="pt-2 border-t border-zinc-200/70 dark:border-zinc-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                    <span className="text-zinc-500 dark:text-zinc-400">
+                      Bruto:{' '}
+                      <strong className="font-mono tabular-nums text-[#111827] dark:text-zinc-200">
+                        {formatBRL(f.valorTotalBruto)}
+                      </strong>
+                    </span>
+                    <span className="text-zinc-500 dark:text-zinc-400">
+                      Descontos:{' '}
+                      <strong className="font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                        {formatBRL(
+                          (f.descontoInss || 0) + (f.descontoIrrf || 0) + (f.outrosDescontos || 0)
+                        )}
+                      </strong>
+                    </span>
+                    <span className="text-zinc-500 dark:text-zinc-400">
+                      Líquido:{' '}
+                      <strong className="font-mono tabular-nums text-[#DC2626]">
+                        {formatBRL(f.valorLiquido > 0 ? f.valorLiquido : f.valorTotalBruto)}
+                      </strong>
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      gerarReciboFeriasPDF({
+                        ferias: f,
+                        colaborador,
+                        unidadeAtiva,
+                        config,
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+                  >
+                    <Download className="w-3.5 h-3.5 shrink-0" />
+                    <span>Baixar Recibo de Férias (PDF)</span>
+                  </button>
                 </div>
 
                 {/* Observações do RH */}

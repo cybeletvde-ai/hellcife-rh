@@ -29,6 +29,7 @@ import {
 import { Colaborador, MenuRoute, temPermissaoGestao } from '../types/rh';
 import { PWAInstallButton } from './PWAInstallButton';
 import { BrandLogo } from './BrandLogo';
+import { ColaboradorAvatar } from './ColaboradorAvatar';
 
 interface SidebarMenuProps {
   isOpen: boolean;
@@ -164,12 +165,27 @@ const SidebarNavContent: React.FC<SidebarNavContentProps> = ({
             </button>
           )}
         </div>
-        <div className="mt-2.5 pt-2 border-t border-zinc-800/80 min-w-0">
-          <div className="text-xs font-semibold text-white truncate">{colaborador.nome}</div>
-          <div className="text-[11px] text-zinc-400 truncate">
-            {colaborador.funcao} · {colaborador.lotacao}
+        <button
+          type="button"
+          onClick={() => {
+            onNavigate('informacoes');
+            onAfterSelect?.();
+          }}
+          className="mt-2.5 pt-2.5 border-t border-zinc-800/80 w-full flex items-center gap-2.5 text-left min-w-0 hover:opacity-90 transition-opacity cursor-pointer"
+          title="Ver ou atualizar sua foto e dados cadastrais"
+        >
+          <ColaboradorAvatar
+            nome={colaborador.nome}
+            fotoUrl={colaborador.fotoUrl}
+            size="sm"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-white truncate">{colaborador.nome}</div>
+            <div className="text-[11px] text-zinc-400 truncate">
+              {colaborador.funcao} · {colaborador.lotacao}
+            </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* Scrollable Sections */}

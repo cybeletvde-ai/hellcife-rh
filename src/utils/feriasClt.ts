@@ -5,7 +5,12 @@ import {
   StatusFerias,
   Unidade,
 } from '../types/rh';
-import { formatDateBR, isFeriadoParaUnidade } from './cltCalculations';
+import {
+  calcularINSS2026,
+  calcularIRRF2026,
+  formatDateBR,
+  isFeriadoParaUnidade,
+} from './cltCalculations';
 
 /**
  * Converte YYYY-MM-DD para Date UTC ao meio-dia (evita desvios de fuso horário).
@@ -397,21 +402,38 @@ export interface CalculoReciboFeriasEstimado {
   valorAbono: number;
   valorAdiantamento13: number;
   valorTotalBruto: number;
+  baseInss: number;
+  inssAliquotaEfetiva: number;
+  descontoInssSugerido: number;
+  descontoInss: number;
+  baseIrrf: number;
+  descontoIrrfSugerido: number;
+  descontoIrrf: number;
+  outrosDescontos: number;
+  totalDescontos: number;
+  valorLiquido: number;
 }
 
 /**
- * Calcula a prévia estimada do recibo de férias:
+ * Calcula a prévia completa do recibo de férias (Proventos + Descontos Legais 2026 + Líquido):
  * - Valor dos dias de gozo = (Salário Base / 30) * diasGozo
  * - 1/3 Constitucional = valorFerias / 3
- * - Abono Pecuniário (se marcado) = ((Salário Base / 30) * diasAbono) + 1/3 sobre o abono
- * - Adiantamento de 50% do 13º Salário (se marcado) = Salário Base * 0,5
+ * - Abono Pecuniário (se marcado) = ((Salário Base / 30) * diasAbono) + 1/3 sobre o abono (isento INSS/IRRF)
+ * - Adiantamento de 50% do 13º Salário (se marcado) = Salário Base * 0,5 (sem incidência de INSS/IRRF nas férias)
+ * - INSS 2026 (progressivo) sobre Valor Férias + 1/3 Constitucional
+ * - IRRF 2026 sobre (Valor Férias + 1/3 Constitucional - INSS)
  */
 export function calcularPrevistoReciboFerias(
   salarioBase: number,
   diasGozo: number,
   abonoPecuniario: boolean,
   diasAbono: number,
-  adiantar13: boolean
+  adiantar13: boolean,
+  ajustesManuais?: {
+    descontoInss?: number;
+    descontoIrrf?: number;
+    outrosDescontos?: number;
+  }
 ): CalculoReciboFeriasEstimado {
   const base = Math.max(0, Number(salarioBase) || 0);
   const diasG = Math.max(0, Math.min(30, Number(diasGozo) || 0));
@@ -430,6 +452,32 @@ export function calcularPrevistoReciboFerias(
     (valorFerias + valorTerco + valorAbono + valorAdiantamento13).toFixed(2)
   );
 
+  // Base INSS: apenas Férias + 1/3 Constitucional (sem Abono Pecuniário nem Adiantamento 13º)
+  const baseInss = Number((valorFerias + valorTerco).toFixed(2));
+  const inssCalc = calcularINSS2026(baseInss);
+  const descontoInssSugerido = inssCalc.valor;
+  const descontoInss =
+    ajustesManuais?.descontoInss !== undefined
+      ? Math.max(0, Number(ajustesManuais.descontoInss) || 0)
+      : descontoInssSugerido;
+
+  // Base IRRF: Férias + 1/3 Constitucional - INSS
+  const baseIrrf = Math.max(0, Number((baseInss - descontoInss).toFixed(2)));
+  const descontoIrrfSugerido = calcularIRRF2026(baseIrrf);
+  const descontoIrrf =
+    ajustesManuais?.descontoIrrf !== undefined
+      ? Math.max(0, Number(ajustesManuais.descontoIrrf) || 0)
+      : descontoIrrfSugerido;
+
+  const outrosDescontos = Math.max(0, Number(ajustesManuais?.outrosDescontos) || 0);
+  const totalDescontos = Number(
+    (descontoInss + descontoIrrf + outrosDescontos).toFixed(2)
+  );
+  const valorLiquido = Math.max(
+    0,
+    Number((valorTotalBruto - totalDescontos).toFixed(2))
+  );
+
   return {
     salarioBase: base,
     valorDiario: Number(valorDiario.toFixed(2)),
@@ -440,5 +488,15 @@ export function calcularPrevistoReciboFerias(
     valorAbono,
     valorAdiantamento13,
     valorTotalBruto,
+    baseInss,
+    inssAliquotaEfetiva: inssCalc.aliquotaEfetiva,
+    descontoInssSugerido,
+    descontoInss: Number(descontoInss.toFixed(2)),
+    baseIrrf,
+    descontoIrrfSugerido,
+    descontoIrrf: Number(descontoIrrf.toFixed(2)),
+    outrosDescontos: Number(outrosDescontos.toFixed(2)),
+    totalDescontos,
+    valorLiquido,
   };
 }

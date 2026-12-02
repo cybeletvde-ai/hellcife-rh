@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS public.colaboradores (
   biometria_credential_id TEXT,
   biometria_dispositivo TEXT,
   biometria_ativada_em TIMESTAMPTZ,
+  foto_url TEXT,
   ativo BOOLEAN NOT NULL DEFAULT true,
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -48,6 +49,7 @@ ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS grade_semanal JSONB;
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_credential_id TEXT;
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_dispositivo TEXT;
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_ativada_em TIMESTAMPTZ;
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS foto_url TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_colaboradores_email ON public.colaboradores (LOWER(email));
 
@@ -264,12 +266,21 @@ CREATE TABLE IF NOT EXISTS public.ferias (
   valor_abono NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
   valor_adiantamento_13 NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
   valor_total_bruto NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  desconto_inss NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  desconto_irrf NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  outros_descontos NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+  valor_liquido NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
   status TEXT NOT NULL DEFAULT 'Programada' CHECK (status IN ('Programada', 'Em Gozo', 'Concluída', 'Cancelada')),
   observacoes TEXT DEFAULT '',
   programado_por TEXT,
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.ferias ADD COLUMN IF NOT EXISTS desconto_inss NUMERIC(12, 2) NOT NULL DEFAULT 0.00;
+ALTER TABLE public.ferias ADD COLUMN IF NOT EXISTS desconto_irrf NUMERIC(12, 2) NOT NULL DEFAULT 0.00;
+ALTER TABLE public.ferias ADD COLUMN IF NOT EXISTS outros_descontos NUMERIC(12, 2) NOT NULL DEFAULT 0.00;
+ALTER TABLE public.ferias ADD COLUMN IF NOT EXISTS valor_liquido NUMERIC(12, 2) NOT NULL DEFAULT 0.00;
 
 CREATE INDEX IF NOT EXISTS idx_ferias_colab_datas
   ON public.ferias (colaborador_id, data_inicio, data_fim);

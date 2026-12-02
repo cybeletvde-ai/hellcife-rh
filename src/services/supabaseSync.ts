@@ -113,6 +113,7 @@ function rowToColaborador(r: Record<string, any>): Colaborador {
     biometriaCredentialId: r.biometria_credential_id ? String(r.biometria_credential_id) : undefined,
     biometriaDispositivo: r.biometria_dispositivo ? String(r.biometria_dispositivo) : undefined,
     biometriaAtivadaEm: r.biometria_ativada_em ? String(r.biometria_ativada_em) : undefined,
+    fotoUrl: r.foto_url ? String(r.foto_url) : undefined,
     ativo: Boolean(r.ativo ?? true),
     criadoEm: String(r.criado_em || new Date().toISOString()),
   };
@@ -138,6 +139,7 @@ function colaboradorToRow(c: Colaborador) {
     biometria_credential_id: c.biometriaCredentialId ?? null,
     biometria_dispositivo: c.biometriaDispositivo ?? null,
     biometria_ativada_em: c.biometriaAtivadaEm ?? null,
+    foto_url: c.fotoUrl ?? null,
     ativo: c.ativo,
     criado_em: c.criadoEm,
   };
@@ -480,6 +482,15 @@ function rowToFerias(r: Record<string, any>): FeriasProgramacao {
       ? statusVal
       : 'Programada';
 
+  const valorTotalBruto = Number(r.valor_total_bruto ?? 0);
+  const descontoInss = Number(r.desconto_inss ?? 0);
+  const descontoIrrf = Number(r.desconto_irrf ?? 0);
+  const outrosDescontos = Number(r.outros_descontos ?? 0);
+  const valorLiquido =
+    r.valor_liquido !== undefined && r.valor_liquido !== null
+      ? Number(r.valor_liquido)
+      : Math.max(0, Number((valorTotalBruto - descontoInss - descontoIrrf - outrosDescontos).toFixed(2)));
+
   return {
     id: String(r.id),
     colaboradorId: String(r.colaborador_id),
@@ -496,7 +507,11 @@ function rowToFerias(r: Record<string, any>): FeriasProgramacao {
     valorTerco: Number(r.valor_terco ?? 0),
     valorAbono: Number(r.valor_abono ?? 0),
     valorAdiantamento13: Number(r.valor_adiantamento_13 ?? 0),
-    valorTotalBruto: Number(r.valor_total_bruto ?? 0),
+    valorTotalBruto,
+    descontoInss,
+    descontoIrrf,
+    outrosDescontos,
+    valorLiquido,
     status,
     observacoes: r.observacoes ? String(r.observacoes) : '',
     programadoPor: r.programado_por ? String(r.programado_por) : undefined,
@@ -523,6 +538,10 @@ function feriasToRow(f: FeriasProgramacao) {
     valor_abono: f.valorAbono,
     valor_adiantamento_13: f.valorAdiantamento13,
     valor_total_bruto: f.valorTotalBruto,
+    desconto_inss: f.descontoInss ?? 0,
+    desconto_irrf: f.descontoIrrf ?? 0,
+    outros_descontos: f.outrosDescontos ?? 0,
+    valor_liquido: f.valorLiquido ?? 0,
     status: f.status,
     observacoes: f.observacoes ?? '',
     programado_por: f.programadoPor ?? null,
@@ -835,6 +854,14 @@ export const cloudSync = {
       })
       .eq('id', id);
     throwIfError(error, 'Erro ao atualizar biometria do colaborador');
+  },
+
+  async updateColaboradorFoto(id: string, fotoUrl: string | null): Promise<void> {
+    const { error } = await supabase
+      .from('colaboradores')
+      .update({ foto_url: fotoUrl })
+      .eq('id', id);
+    throwIfError(error, 'Erro ao atualizar foto de perfil do colaborador');
   },
 
   async insertPonto(reg: RegistroPonto): Promise<RegistroPonto> {

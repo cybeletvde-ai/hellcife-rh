@@ -28,6 +28,7 @@ import { LoginScreen } from './components/LoginScreen';
 import { DesktopSidebar, SidebarMenu } from './components/SidebarMenu';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { BrandLogo } from './components/BrandLogo';
+import { ColaboradorAvatar } from './components/ColaboradorAvatar';
 import { SplashScreen } from './components/SplashScreen';
 import { MarcacoesAoVivoPanel } from './components/MarcacoesAoVivoPanel';
 import { PontoView } from './components/views/PontoView';
@@ -455,6 +456,25 @@ export default function App() {
     return true;
   };
 
+  const handleAtualizarFotoColaborador = async (
+    id: string,
+    fotoUrl: string | null
+  ): Promise<boolean> => {
+    const ok = await executarGravacao(() => cloudSync.updateColaboradorFoto(id, fotoUrl));
+    if (!ok) return false;
+    setColaboradores((prev) =>
+      prev.map((c) =>
+        c.id === id
+          ? {
+              ...c,
+              fotoUrl: fotoUrl || undefined,
+            }
+          : c
+      )
+    );
+    return true;
+  };
+
   const handleImportarColaboradores = async (novos: Colaborador[]): Promise<boolean> => {
     const ok = await executarGravacao(() => cloudSync.insertColaboradoresBatch(novos));
     if (!ok) return false;
@@ -626,11 +646,21 @@ export default function App() {
               <BrandLogo />
             </button>
 
-            <div className="hidden lg:flex items-center gap-2 text-xs text-zinc-300">
+            <button
+              type="button"
+              onClick={() => navegarParaRota('informacoes')}
+              className="hidden lg:flex items-center gap-2.5 text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
+              title="Ver ou alterar meus dados e foto de perfil"
+            >
+              <ColaboradorAvatar
+                nome={colaboradorAtual.nome}
+                fotoUrl={colaboradorAtual.fotoUrl}
+                size="xs"
+              />
               <span className="font-semibold text-white">{colaboradorAtual.nome}</span>
               <span className="text-zinc-600">·</span>
               <span className="text-zinc-400">{colaboradorAtual.funcao}</span>
-            </div>
+            </button>
 
             <div className="hidden lg:flex items-center gap-2 text-xs">
               <span className="px-2.5 py-1 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-300 font-medium">
@@ -638,7 +668,19 @@ export default function App() {
               </span>
             </div>
 
-            <div className="lg:hidden" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => navegarParaRota('informacoes')}
+              className="lg:hidden justify-self-end cursor-pointer rounded-full focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+              title="Meu perfil e foto"
+              aria-label="Abrir perfil e foto do colaborador"
+            >
+              <ColaboradorAvatar
+                nome={colaboradorAtual.nome}
+                fotoUrl={colaboradorAtual.fotoUrl}
+                size="xs"
+              />
+            </button>
           </div>
         </header>
 
@@ -749,6 +791,8 @@ export default function App() {
           <MinhasFeriasView
             colaborador={colaboradorAtual}
             ferias={feriasList.filter((f) => f.colaboradorId === colaboradorAtual.id)}
+            config={config}
+            unidadeAtiva={unidadeAtiva}
           />
         )}
 
@@ -758,6 +802,9 @@ export default function App() {
             unidadeAtiva={unidadeAtiva}
             avisos={avisos}
             onAdicionarAviso={handleAdicionarAviso}
+            onAtualizarFoto={(fotoUrl) =>
+              handleAtualizarFotoColaborador(colaboradorAtual.id, fotoUrl)
+            }
           />
         )}
 
@@ -856,6 +903,8 @@ export default function App() {
             colaboradores={colaboradores}
             feriados={feriados}
             ferias={feriasList}
+            config={config}
+            unidadeAtiva={unidadeAtiva}
             onSalvarFerias={handleSalvarFerias}
             onRemoverFerias={handleRemoverFerias}
           />

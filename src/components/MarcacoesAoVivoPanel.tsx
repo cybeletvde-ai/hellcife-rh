@@ -43,6 +43,7 @@ import {
   parseTimeToMinutes,
 } from '../utils/cltCalculations';
 import { MapaMarcacoesLeaflet, MarcacaoMapaItem } from './MapaMarcacoesLeaflet';
+import { ColaboradorAvatar } from './ColaboradorAvatar';
 
 interface MarcacoesAoVivoPanelProps {
   colaboradorAtual: Colaborador;
@@ -815,12 +816,19 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
                 className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/70 p-3 space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-[#111827] dark:text-white truncate">
-                      {linha.colaborador.nome}
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                      {linha.colaborador.funcao}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ColaboradorAvatar
+                      nome={linha.colaborador.nome}
+                      fotoUrl={linha.colaborador.fotoUrl}
+                      size="sm"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#111827] dark:text-white truncate">
+                        {linha.colaborador.nome}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {linha.colaborador.funcao}
+                      </div>
                     </div>
                   </div>
                   <span
@@ -939,11 +947,20 @@ export const MarcacoesAoVivoPanel: React.FC<MarcacoesAoVivoPanelProps> = ({
                     className="hover:bg-zinc-50/90 dark:hover:bg-zinc-900/50 transition-colors"
                   >
                     <td className="py-2.5 px-3 align-middle">
-                      <div className="font-bold text-[#111827] dark:text-white">
-                        {linha.colaborador.nome}
-                      </div>
-                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-                        {linha.colaborador.funcao}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <ColaboradorAvatar
+                          nome={linha.colaborador.nome}
+                          fotoUrl={linha.colaborador.fotoUrl}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-bold text-[#111827] dark:text-white truncate">
+                            {linha.colaborador.nome}
+                          </div>
+                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                            {linha.colaborador.funcao}
+                          </div>
+                        </div>
                       </div>
                     </td>
 

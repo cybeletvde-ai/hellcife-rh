@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
-import { Info, Megaphone, Paperclip, Plus, Upload } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Camera, Info, Loader2, Megaphone, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
 import { Atestado, AvisoEmpresa, Colaborador, Unidade, temPermissaoGestao } from '../../types/rh';
 import { formatBRL, formatDateBR, getTodayStr } from '../../utils/cltCalculations';
+import { ColaboradorAvatar } from '../ColaboradorAvatar';
+import { compressProfilePhotoToBase64 } from '../../utils/imageCompression';
 
 interface AtestadosViewProps {
   colaborador: Colaborador;
@@ -233,6 +235,7 @@ interface InformacoesViewProps {
   unidadeAtiva: Unidade;
   avisos: AvisoEmpresa[];
   onAdicionarAviso: (aviso: AvisoEmpresa) => Promise<boolean>;
+  onAtualizarFoto?: (fotoUrl: string | null) => Promise<boolean>;
 }
 
 export const InformacoesView: React.FC<InformacoesViewProps> = ({
@@ -240,12 +243,57 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
   unidadeAtiva,
   avisos,
   onAdicionarAviso,
+  onAtualizarFoto,
 }) => {
   const [titulo, setTitulo] = useState('');
   const [mensagem, setMensagem] = useState('');
   const [mostrarForm, setMostrarForm] = useState(false);
+  const [salvandoFoto, setSalvandoFoto] = useState(false);
+  const [erroFoto, setErroFoto] = useState('');
+  const [sucessoFoto, setSucessoFoto] = useState('');
+  const fotoInputRef = useRef<HTMLInputElement | null>(null);
 
   const isGestor = temPermissaoGestao(colaborador.funcao);
+
+  const handleSelecionarFotoPerfil = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !onAtualizarFoto) return;
+
+    setErroFoto('');
+    setSucessoFoto('');
+    setSalvandoFoto(true);
+    try {
+      const base64 = await compressProfilePhotoToBase64(file, 200, 0.75);
+      const ok = await onAtualizarFoto(base64);
+      if (ok) {
+        setSucessoFoto('Foto de perfil atualizada com sucesso!');
+        setTimeout(() => setSucessoFoto(''), 3000);
+      } else {
+        setErroFoto('Não foi possível guardar a foto no Supabase.');
+      }
+    } catch (err) {
+      setErroFoto(err instanceof Error ? err.message : 'Erro ao processar a imagem.');
+    } finally {
+      setSalvandoFoto(false);
+    }
+  };
+
+  const handleRemoverFotoPerfil = async () => {
+    if (!onAtualizarFoto) return;
+    setErroFoto('');
+    setSucessoFoto('');
+    setSalvandoFoto(true);
+    try {
+      const ok = await onAtualizarFoto(null);
+      if (ok) {
+        setSucessoFoto('Foto removida.');
+        setTimeout(() => setSucessoFoto(''), 2500);
+      }
+    } finally {
+      setSalvandoFoto(false);
+    }
+  };
 
   const avisosVisiveis = avisos
     .filter((av) => av.unidadeAlvo === 'Todas' || av.unidadeAlvo === unidadeAtiva)
@@ -272,9 +320,77 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
   return (
     <div className="space-y-3">
       <section className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 shadow-sm border border-zinc-200/80 dark:border-zinc-800">
-        <div className="flex items-center gap-2 mb-2.5">
+        <div className="flex items-center gap-2 mb-3">
           <Info className="w-4 h-4 text-[#DC2626] shrink-0" />
           <h1 className="text-sm font-bold">Meus Dados Cadastrais</h1>
+        </div>
+
+        {/* Foto de Perfil do Próprio Colaborador */}
+        <div className="mb-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200/80 dark:border-zinc-800 flex flex-col sm:flex-row items-center gap-3">
+          <ColaboradorAvatar
+            nome={colaborador.nome}
+            fotoUrl={colaborador.fotoUrl}
+            size="xl"
+          />
+          <div className="flex-1 min-w-0 text-center sm:text-left space-y-1.5">
+            <div>
+              <div className="text-xs font-bold text-[#111827] dark:text-white">
+                Foto de Perfil
+              </div>
+              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                Escolha uma foto da galeria ou tire pela câmara (otimizada automaticamente até 200×200px).
+              </p>
+            </div>
+            {onAtualizarFoto && (
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <input
+                  ref={fotoInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleSelecionarFotoPerfil}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={salvandoFoto}
+                  onClick={() => fotoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+                >
+                  {salvandoFoto ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                  ) : (
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {salvandoFoto
+                      ? 'A comprimir e salvar...'
+                      : colaborador.fotoUrl
+                        ? 'Alterar foto / Câmara'
+                        : 'Adicionar foto / Câmara'}
+                  </span>
+                </button>
+                {colaborador.fotoUrl && (
+                  <button
+                    type="button"
+                    disabled={salvandoFoto}
+                    onClick={handleRemoverFotoPerfil}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:border-[#DC2626] hover:text-[#DC2626] text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer disabled:opacity-60 transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Remover foto</span>
+                  </button>
+                )}
+              </div>
+            )}
+            {erroFoto && (
+              <div className="text-[11px] text-[#DC2626] font-medium">{erroFoto}</div>
+            )}
+            {sucessoFoto && (
+              <div className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                {sucessoFoto}
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">

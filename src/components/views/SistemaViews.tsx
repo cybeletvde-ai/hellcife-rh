@@ -1,11 +1,13 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Bell,
   Building2,
+  Camera,
   Clock,
   Copy,
   Edit3,
   Fingerprint,
+  Loader2,
   MapPin,
   Plus,
   RotateCcw,
@@ -38,6 +40,8 @@ import {
   formatMinutesToHHMM,
   getTodayStr,
 } from '../../utils/cltCalculations';
+import { ColaboradorAvatar } from '../ColaboradorAvatar';
+import { compressProfilePhotoToBase64 } from '../../utils/imageCompression';
 
 interface ColaboradoresCrudProps {
   colaboradores: Colaborador[];
@@ -73,6 +77,10 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
   const [gradeSemanal, setGradeSemanal] = useState<GradeSemanal>(() =>
     cloneGradeSemanal(DEFAULT_GRADE_SEMANAL)
   );
+  const [fotoUrl, setFotoUrl] = useState('');
+  const [processandoFoto, setProcessandoFoto] = useState(false);
+  const [erroFoto, setErroFoto] = useState('');
+  const fotoInputRef = useRef<HTMLInputElement | null>(null);
   const [replicadoMsg, setReplicadoMsg] = useState(false);
   const [erro, setErro] = useState('');
 
@@ -117,6 +125,8 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
     setVaDiario('');
     setVtDiario('');
     setGradeSemanal(cloneGradeSemanal(DEFAULT_GRADE_SEMANAL));
+    setFotoUrl('');
+    setErroFoto('');
     setReplicadoMsg(false);
     setErro('');
     setFormAberto(true);
@@ -142,9 +152,29 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
       const tpl = jornadas.find((j) => j.id === c.jornadaId) || jornadas[0];
       setGradeSemanal(gradeFromJornadaTemplate(tpl));
     }
+    setFotoUrl(c.fotoUrl || '');
+    setErroFoto('');
     setReplicadoMsg(false);
     setErro('');
     setFormAberto(true);
+  };
+
+  const handleSelecionarFotoColaborador = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErroFoto('');
+    setProcessandoFoto(true);
+    try {
+      const base64 = await compressProfilePhotoToBase64(file, 200, 0.75);
+      setFotoUrl(base64);
+    } catch (err) {
+      setErroFoto(err instanceof Error ? err.message : 'Erro ao processar foto.');
+    } finally {
+      setProcessandoFoto(false);
+    }
   };
 
   const handleLotacaoChange = (nova: Lotacao) => {
@@ -228,6 +258,7 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
       vtDiario: vtParsed,
       jornadaId: existente?.jornadaId || jornadaDerivada,
       gradeSemanal: cloneGradeSemanal(gradeSemanal),
+      fotoUrl: fotoUrl.trim() ? fotoUrl : undefined,
       biometriaCredentialId: existente?.biometriaCredentialId,
       biometriaDispositivo: existente?.biometriaDispositivo,
       biometriaAtivadaEm: existente?.biometriaAtivadaEm,
@@ -266,6 +297,70 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
                 {erro}
               </div>
             )}
+
+            {/* Foto do Colaborador */}
+            <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 flex flex-col sm:flex-row items-center gap-3">
+              <ColaboradorAvatar
+                nome={nome || 'Novo Colaborador'}
+                fotoUrl={fotoUrl || undefined}
+                size="xl"
+              />
+              <div className="flex-1 min-w-0 text-center sm:text-left space-y-1.5">
+                <div>
+                  <div className="font-bold text-xs text-[#111827] dark:text-white">
+                    Foto do Colaborador
+                  </div>
+                  <div className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                    Galeria ou câmara · Redimensionada para máx. 200×200px JPEG automaticamente.
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                  <input
+                    ref={fotoInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleSelecionarFotoColaborador}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    disabled={processandoFoto}
+                    onClick={() => fotoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-60 transition-colors"
+                  >
+                    {processandoFoto ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                    ) : (
+                      <Camera className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>
+                      {processandoFoto
+                        ? 'A comprimir...'
+                        : fotoUrl
+                          ? 'Alterar foto / Câmara'
+                          : 'Escolher foto / Câmara'}
+                    </span>
+                  </button>
+                  {fotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFotoUrl('');
+                        setErroFoto('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:border-[#DC2626] hover:text-[#DC2626] text-[11px] font-semibold text-zinc-600 dark:text-zinc-300 cursor-pointer transition-colors"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Remover foto</span>
+                    </button>
+                  )}
+                </div>
+                {erroFoto && (
+                  <div className="text-[11px] text-[#DC2626] font-medium">{erroFoto}</div>
+                )}
+              </div>
+            </div>
+
             <div>
               <label className="block text-[10px] text-zinc-500 mb-0.5">Nome completo</label>
               <input
@@ -582,20 +677,27 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
                 className="pt-2 first:pt-0 md:pt-2.5 md:p-2.5 md:rounded-lg md:border md:border-zinc-200/70 md:dark:border-zinc-800 md:bg-zinc-50/50 md:dark:bg-zinc-900/40 text-xs"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold truncate">
-                      {c.nome}{' '}
-                      {!c.ativo && <span className="text-red-600 font-semibold">(Inativo)</span>}
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                      {c.funcao} · {c.lotacao}
-                      {temPermissaoGestao(c.funcao) ? ' · Gestão' : ''}
-                    </div>
-                    <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
-                      Adm: {formatDateBR(c.dataAdmissao)} · {formatBRL(c.salarioBase)}
-                      {minSem !== null ? ` · ${formatMinutesToHHMM(minSem)}/sem` : ''}
-                    </div>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <ColaboradorAvatar
+                      nome={c.nome}
+                      fotoUrl={c.fotoUrl}
+                      size="md"
+                      className="mt-0.5"
+                    />
+                    <div className="min-w-0">
+                      <div className="font-bold truncate">
+                        {c.nome}{' '}
+                        {!c.ativo && <span className="text-red-600 font-semibold">(Inativo)</span>}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        {c.funcao} · {c.lotacao}
+                        {temPermissaoGestao(c.funcao) ? ' · Gestão' : ''}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
+                        Adm: {formatDateBR(c.dataAdmissao)} · {formatBRL(c.salarioBase)}
+                        {minSem !== null ? ` · ${formatMinutesToHHMM(minSem)}/sem` : ''}
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {c.biometriaCredentialId ? (
                         <>
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
@@ -634,6 +736,7 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
                           <span>Não cadastrada (Modo Tradicional)</span>
                         </span>
                       )}
+                    </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">

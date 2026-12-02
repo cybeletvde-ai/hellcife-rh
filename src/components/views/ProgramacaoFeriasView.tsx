@@ -6,10 +6,12 @@ import {
   CalendarRange,
   CheckCircle2,
   Clock,
+  Download,
   Edit3,
   Info,
   Plane,
   Plus,
+  RotateCcw,
   Trash2,
   Umbrella,
   X,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import {
   Colaborador,
+  ConfiguracaoEmpresa,
   Feriado,
   FeriasProgramacao,
   StatusFerias,
@@ -34,12 +37,16 @@ import {
   validarFracionamentoFeriasCLT,
   validarInicioFeriasCLT,
 } from '../../utils/feriasClt';
+import { gerarReciboFeriasPDF } from '../../utils/feriasPdf';
+import { ColaboradorAvatar } from '../ColaboradorAvatar';
 
 interface ProgramacaoFeriasViewProps {
   colaboradorAtual: Colaborador;
   colaboradores: Colaborador[];
   feriados: Feriado[];
   ferias: FeriasProgramacao[];
+  config: ConfiguracaoEmpresa;
+  unidadeAtiva: Unidade;
   onSalvarFerias: (registro: FeriasProgramacao, ehEdicao: boolean) => Promise<boolean>;
   onRemoverFerias: (id: string) => Promise<boolean>;
 }
@@ -78,6 +85,8 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
   colaboradores,
   feriados,
   ferias,
+  config,
+  unidadeAtiva,
   onSalvarFerias,
   onRemoverFerias,
 }) => {
@@ -100,6 +109,11 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
   const [formAbono, setFormAbono] = useState<boolean>(false);
   const [formDiasAbono, setFormDiasAbono] = useState<number>(10);
   const [formAdiantar13, setFormAdiantar13] = useState<boolean>(false);
+  const [formDescontoInss, setFormDescontoInss] = useState<number>(0);
+  const [formDescontoIrrf, setFormDescontoIrrf] = useState<number>(0);
+  const [formOutrosDescontos, setFormOutrosDescontos] = useState<number>(0);
+  const [inssEditadoManual, setInssEditadoManual] = useState<boolean>(false);
+  const [irrfEditadoManual, setIrrfEditadoManual] = useState<boolean>(false);
   const [formObservacoes, setFormObservacoes] = useState<string>('');
   const [salvando, setSalvando] = useState<boolean>(false);
   const [erroForm, setErroForm] = useState<string>('');
@@ -224,9 +238,25 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
       formDiasGozo,
       formAbono,
       formDiasAbono,
-      formAdiantar13
+      formAdiantar13,
+      {
+        descontoInss: inssEditadoManual ? formDescontoInss : undefined,
+        descontoIrrf: irrfEditadoManual ? formDescontoIrrf : undefined,
+        outrosDescontos: formOutrosDescontos,
+      }
     );
-  }, [formColab, formDiasGozo, formAbono, formDiasAbono, formAdiantar13]);
+  }, [
+    formColab,
+    formDiasGozo,
+    formAbono,
+    formDiasAbono,
+    formAdiantar13,
+    inssEditadoManual,
+    irrfEditadoManual,
+    formDescontoInss,
+    formDescontoIrrf,
+    formOutrosDescontos,
+  ]);
 
   if (!isGestor) {
     return null;
@@ -247,6 +277,11 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
     setFormAbono(false);
     setFormDiasAbono(Math.min(10, Math.max(1, saldo - Math.min(20, saldo)) || 10));
     setFormAdiantar13(false);
+    setInssEditadoManual(false);
+    setIrrfEditadoManual(false);
+    setFormDescontoInss(0);
+    setFormDescontoIrrf(0);
+    setFormOutrosDescontos(0);
     setFormObservacoes('');
     setErroForm('');
   };
@@ -270,6 +305,13 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
     setFormAbono(f.abonoPecuniario);
     setFormDiasAbono(f.diasAbono || 10);
     setFormAdiantar13(f.adiantar13);
+    const possuiValoresDescontoSalvos =
+      f.descontoInss > 0 || f.descontoIrrf > 0 || f.outrosDescontos > 0 || f.valorLiquido > 0;
+    setInssEditadoManual(possuiValoresDescontoSalvos);
+    setIrrfEditadoManual(possuiValoresDescontoSalvos);
+    setFormDescontoInss(f.descontoInss ?? 0);
+    setFormDescontoIrrf(f.descontoIrrf ?? 0);
+    setFormOutrosDescontos(f.outrosDescontos ?? 0);
     setFormObservacoes(f.observacoes || '');
     setErroForm('');
     setModalAberto(true);
@@ -369,6 +411,10 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
       valorAbono: calculoRecibo.valorAbono,
       valorAdiantamento13: calculoRecibo.valorAdiantamento13,
       valorTotalBruto: calculoRecibo.valorTotalBruto,
+      descontoInss: calculoRecibo.descontoInss,
+      descontoIrrf: calculoRecibo.descontoIrrf,
+      outrosDescontos: calculoRecibo.outrosDescontos,
+      valorLiquido: calculoRecibo.valorLiquido,
       status:
         existente?.status === 'Cancelada'
           ? 'Programada'
@@ -390,6 +436,10 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
                 valorAbono: 0,
                 valorAdiantamento13: 0,
                 valorTotalBruto: 0,
+                descontoInss: 0,
+                descontoIrrf: 0,
+                outrosDescontos: 0,
+                valorLiquido: 0,
                 status: 'Programada',
                 criadoEm: agoraIso,
                 atualizadoEm: agoraIso,
@@ -646,10 +696,13 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
                 return (
                   <div key={c.id} className="py-3 first:pt-1 last:pb-1 space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">{c.nome}</div>
-                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                          {c.funcao} · {c.lotacao} · Adm: {formatDateBR(c.dataAdmissao)}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <ColaboradorAvatar nome={c.nome} fotoUrl={c.fotoUrl} size="sm" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">{c.nome}</div>
+                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                            {c.funcao} · {c.lotacao} · Adm: {formatDateBR(c.dataAdmissao)}
+                          </div>
                         </div>
                       </div>
                       <button
@@ -728,8 +781,17 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
                     return (
                       <tr key={c.id} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/50">
                         <td className="py-2.5 pr-3">
-                          <div className="font-bold text-[#111827] dark:text-white">{c.nome}</div>
-                          <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{c.funcao}</div>
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <ColaboradorAvatar nome={c.nome} fotoUrl={c.fotoUrl} size="sm" />
+                            <div className="min-w-0">
+                              <div className="font-bold text-[#111827] dark:text-white truncate">
+                                {c.nome}
+                              </div>
+                              <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                                {c.funcao}
+                              </div>
+                            </div>
+                          </div>
                         </td>
                         <td className="py-2.5 px-2 whitespace-nowrap">{c.lotacao}</td>
                         <td className="py-2.5 px-2 font-mono tabular-nums whitespace-nowrap">
@@ -847,7 +909,14 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
                 key={f.id}
                 className="py-2.5 first:pt-1 last:pb-1 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs"
               >
-                <div className="min-w-0 space-y-0.5">
+                <div className="min-w-0 flex items-start gap-2.5">
+                  <ColaboradorAvatar
+                    nome={colab?.nome || 'Colaborador'}
+                    fotoUrl={colab?.fotoUrl}
+                    size="sm"
+                    className="mt-0.5"
+                  />
+                  <div className="min-w-0 space-y-0.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-[#111827] dark:text-white">
                       {colab?.nome || 'Colaborador'}
@@ -888,17 +957,40 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
                       </>
                     )}
                   </div>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 shrink-0">
                   <div className="text-left sm:text-right">
-                    <div className="text-[10px] text-zinc-400">Recibo Bruto Est.</div>
+                    <div className="text-[10px] text-zinc-400">
+                      Bruto {formatBRL(f.valorTotalBruto)} · Desc.{' '}
+                      {formatBRL((f.descontoInss || 0) + (f.descontoIrrf || 0) + (f.outrosDescontos || 0))}
+                    </div>
                     <div className="font-mono tabular-nums font-bold text-[#DC2626]">
-                      {formatBRL(f.valorTotalBruto)}
+                      Líquido: {formatBRL(f.valorLiquido > 0 ? f.valorLiquido : f.valorTotalBruto)}
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1">
+                    {colab && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          gerarReciboFeriasPDF({
+                            ferias: f,
+                            colaborador: colab,
+                            unidadeAtiva,
+                            config,
+                          })
+                        }
+                        title="Baixar Recibo de Férias (PDF)"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5 shrink-0" />
+                        <span className="hidden sm:inline">Baixar Recibo de Férias (PDF)</span>
+                        <span className="sm:hidden">PDF</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => abrirModalEdicao(f)}
@@ -1143,11 +1235,100 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
                 />
               </div>
 
-              {/* Prévia do Cálculo Estimado do Recibo de Férias */}
+              {/* Secção DESCONTOS LEGAIS (INSS 2026, IRRF 2026 e Outros) */}
+              <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/90 p-3 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-200">
+                      DESCONTOS LEGAIS (EDITÁVEIS)
+                    </span>
+                    <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+                      Base INSS: {formatBRL(calculoRecibo.baseInss)} · Base IRRF:{' '}
+                      {formatBRL(calculoRecibo.baseIrrf)} (sem abono/13º)
+                    </p>
+                  </div>
+                  {(inssEditadoManual || irrfEditadoManual) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setInssEditadoManual(false);
+                        setIrrfEditadoManual(false);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-[10px] font-semibold text-zinc-700 dark:text-zinc-200 hover:border-[#DC2626] cursor-pointer shrink-0"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Recalcular 2026</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
+                      INSS s/ Férias (2026)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      value={calculoRecibo.descontoInss}
+                      onChange={(e) => {
+                        setInssEditadoManual(true);
+                        setFormDescontoInss(Math.max(0, Number(e.target.value) || 0));
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono tabular-nums text-xs font-semibold focus:outline-none focus:border-[#DC2626]"
+                    />
+                    <span className="block mt-0.5 text-[10px] text-zinc-400 font-mono">
+                      Auto: {formatBRL(calculoRecibo.descontoInssSugerido)}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
+                      IRRF s/ Férias (2026)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      value={calculoRecibo.descontoIrrf}
+                      onChange={(e) => {
+                        setIrrfEditadoManual(true);
+                        setFormDescontoIrrf(Math.max(0, Number(e.target.value) || 0));
+                      }}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono tabular-nums text-xs font-semibold focus:outline-none focus:border-[#DC2626]"
+                    />
+                    <span className="block mt-0.5 text-[10px] text-zinc-400 font-mono">
+                      Auto: {formatBRL(calculoRecibo.descontoIrrfSugerido)}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-semibold text-zinc-600 dark:text-zinc-300 mb-1">
+                      Outros Descontos (Opcional)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      value={formOutrosDescontos}
+                      onChange={(e) =>
+                        setFormOutrosDescontos(Math.max(0, Number(e.target.value) || 0))
+                      }
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 font-mono tabular-nums text-xs font-semibold focus:outline-none focus:border-[#DC2626]"
+                    />
+                    <span className="block mt-0.5 text-[10px] text-zinc-400">
+                      Vales / adiantamentos
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Prévia Completa do Recibo de Férias (Bruto, Descontos e Líquido) */}
               <div className="rounded-xl bg-[#09090B] text-zinc-100 p-3 border border-zinc-800 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-zinc-800">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
-                    Cálculo Estimado do Recibo de Férias
+                    Resumo Financeiro do Recibo de Férias
                   </span>
                   <span className="text-[11px] font-mono text-zinc-400">
                     Base: {formatBRL(calculoRecibo.salarioBase)}
@@ -1185,10 +1366,29 @@ export const ProgramacaoFeriasView: React.FC<ProgramacaoFeriasViewProps> = ({
                   </div>
                 )}
 
+                <div className="pt-1.5 border-t border-zinc-800 space-y-1">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-zinc-300 font-semibold">Total Bruto</span>
+                    <span className="font-mono tabular-nums font-bold text-white">
+                      {formatBRL(calculoRecibo.valorTotalBruto)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-amber-400">
+                      Total de Descontos (INSS + IRRF + Outros)
+                    </span>
+                    <span className="font-mono tabular-nums font-semibold text-amber-400">
+                      - {formatBRL(calculoRecibo.totalDescontos)}
+                    </span>
+                  </div>
+                </div>
+
                 <div className="pt-1.5 border-t border-zinc-800 flex items-center justify-between">
-                  <span className="font-bold text-xs">Total Bruto Estimado</span>
-                  <span className="font-mono tabular-nums text-sm font-black text-[#DC2626]">
-                    {formatBRL(calculoRecibo.valorTotalBruto)}
+                  <span className="font-bold text-xs text-white">
+                    Valor Líquido das Férias a Pagar
+                  </span>
+                  <span className="font-mono tabular-nums text-base font-black text-[#DC2626]">
+                    {formatBRL(calculoRecibo.valorLiquido)}
                   </span>
                 </div>
               </div>

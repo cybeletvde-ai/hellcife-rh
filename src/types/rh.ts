@@ -155,6 +155,7 @@ export interface Colaborador {
   biometriaCredentialId?: string;
   biometriaDispositivo?: string;
   biometriaAtivadaEm?: string;
+  fotoUrl?: string;
   ativo: boolean;
   criadoEm: string;
 }
@@ -466,6 +467,10 @@ export interface FeriasProgramacao {
   valorAbono: number;
   valorAdiantamento13: number;
   valorTotalBruto: number;
+  descontoInss: number;
+  descontoIrrf: number;
+  outrosDescontos: number;
+  valorLiquido: number;
   status: StatusFerias;
   observacoes?: string;
   programadoPor?: string;
