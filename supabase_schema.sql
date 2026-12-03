@@ -39,6 +39,12 @@ CREATE TABLE IF NOT EXISTS public.colaboradores (
   biometria_dispositivo TEXT,
   biometria_ativada_em TIMESTAMPTZ,
   foto_url TEXT,
+  banco_nome TEXT NOT NULL DEFAULT '',
+  banco_agencia TEXT NOT NULL DEFAULT '',
+  banco_conta TEXT NOT NULL DEFAULT '',
+  banco_tipo_conta TEXT NOT NULL DEFAULT '',
+  chave_pix TEXT NOT NULL DEFAULT '',
+  documentos_anexos JSONB NOT NULL DEFAULT '[]'::jsonb,
   ativo BOOLEAN NOT NULL DEFAULT true,
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -50,6 +56,12 @@ ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_credential_i
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_dispositivo TEXT;
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS biometria_ativada_em TIMESTAMPTZ;
 ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS foto_url TEXT;
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS banco_nome TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS banco_agencia TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS banco_conta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS banco_tipo_conta TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS chave_pix TEXT NOT NULL DEFAULT '';
+ALTER TABLE public.colaboradores ADD COLUMN IF NOT EXISTS documentos_anexos JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE INDEX IF NOT EXISTS idx_colaboradores_email ON public.colaboradores (LOWER(email));
 

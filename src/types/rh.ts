@@ -160,6 +160,36 @@ export interface JornadaTemplate {
   sabadoCargaMin: number; // 240 (4h)
 }
 
+export type TipoContaBancaria = '' | 'Conta Corrente' | 'Conta Poupança' | 'Conta Salário';
+
+export type CategoriaDocumentoColaborador =
+  | 'RG / CNH'
+  | 'CPF'
+  | 'Comprovante de Residência'
+  | 'CTPS / Carteira de Trabalho'
+  | 'Contrato de Trabalho'
+  | 'ASO / Exame Admissional'
+  | 'Outros';
+
+export const CATEGORIAS_DOCUMENTO_COLABORADOR: CategoriaDocumentoColaborador[] = [
+  'RG / CNH',
+  'CPF',
+  'Comprovante de Residência',
+  'CTPS / Carteira de Trabalho',
+  'Contrato de Trabalho',
+  'ASO / Exame Admissional',
+  'Outros',
+];
+
+export interface DocumentoAnexoColaborador {
+  id: string;
+  nome_documento: string;
+  categoria: CategoriaDocumentoColaborador;
+  data_upload: string;
+  arquivo_url: string;
+  tipo_arquivo: string;
+}
+
 export interface Colaborador {
   id: string;
   nome: string;
@@ -180,6 +210,12 @@ export interface Colaborador {
   biometriaDispositivo?: string;
   biometriaAtivadaEm?: string;
   fotoUrl?: string;
+  bancoNome?: string;
+  bancoAgencia?: string;
+  bancoConta?: string;
+  bancoTipoConta?: TipoContaBancaria;
+  chavePix?: string;
+  documentosAnexos?: DocumentoAnexoColaborador[];
   ativo: boolean;
   criadoEm: string;
 }

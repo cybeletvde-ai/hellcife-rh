@@ -998,6 +998,7 @@ export default function App() {
 
         {rotaSegura === 'sys-colaboradores' && isGestor && (
           <ColaboradoresCrudView
+            colaboradorAtual={colaboradorAtual}
             colaboradores={colaboradores}
             jornadas={jornadas}
             onSalvarColaborador={handleSalvarColaborador}

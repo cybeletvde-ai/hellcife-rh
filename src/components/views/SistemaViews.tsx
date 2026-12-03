@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Building2,
@@ -6,8 +6,13 @@ import {
   Camera,
   Clock,
   Copy,
+  Download,
   Edit3,
+  Eye,
+  FileText,
   Fingerprint,
+  FolderOpen,
+  Landmark,
   Loader2,
   MapPin,
   Plus,
@@ -17,14 +22,18 @@ import {
   UserCheck,
   UserCog,
   UserX,
+  X,
 } from 'lucide-react';
 import {
   CARGA_SEMANAL_OFICIAL_HORAS,
+  CATEGORIAS_DOCUMENTO_COLABORADOR,
+  CategoriaDocumentoColaborador,
   Colaborador,
   ConfiguracaoEmpresa,
   DEFAULT_GRADE_SEMANAL,
   DIVISOR_MENSAL_OFICIAL,
   DiaSemanaKey,
+  DocumentoAnexoColaborador,
   Feriado,
   FolgaSemana5x2,
   GradeSemanal,
@@ -33,6 +42,7 @@ import {
   Lotacao,
   OPCOES_FOLGA_5X2,
   ORDEM_DIAS_SEMANA,
+  TipoContaBancaria,
   Unidade,
   calcularMinutosDiaGrade,
   calcularMinutosSemanaGrade,
@@ -47,9 +57,14 @@ import {
   getTodayStr,
 } from '../../utils/cltCalculations';
 import { ColaboradorAvatar } from '../ColaboradorAvatar';
-import { compressProfilePhotoToBase64 } from '../../utils/imageCompression';
+import {
+  compressDocumentImageToBase64,
+  compressProfilePhotoToBase64,
+  readDocumentPdfToBase64,
+} from '../../utils/imageCompression';
 
 interface ColaboradoresCrudProps {
+  colaboradorAtual?: Colaborador;
   colaboradores: Colaborador[];
   jornadas: JornadaTemplate[];
   onSalvarColaborador: (colab: Colaborador) => Promise<boolean>;
@@ -57,13 +72,30 @@ interface ColaboradoresCrudProps {
   onRedefinirBiometria?: (id: string) => Promise<boolean>;
 }
 
+const BANCOS_COMUNS = [
+  'Nubank',
+  'Itaú',
+  'Bradesco',
+  'Banco do Brasil',
+  'Caixa Econômica Federal',
+  'Santander',
+  'Inter',
+  'C6 Bank',
+  'BTG Pactual',
+  'PagBank',
+  'Sicredi',
+  'Sicoob',
+];
+
 export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
+  colaboradorAtual,
   colaboradores,
   jornadas,
   onSalvarColaborador,
   onAlternarAtivo,
   onRedefinirBiometria,
 }) => {
+  const isGestor = colaboradorAtual ? temPermissaoGestao(colaboradorAtual.funcao) : false;
   const [redefinindoBioId, setRedefinindoBioId] = useState<string | null>(null);
   const [editandoId, setEditandoId] = useState<string | null>(null);
   const [formAberto, setFormAberto] = useState(false);
@@ -90,7 +122,33 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
   const [replicadoMsg, setReplicadoMsg] = useState(false);
   const [folgaSemana5x2, setFolgaSemana5x2] = useState<FolgaSemana5x2>('ter');
   const [padrao5x2AplicadoMsg, setPadrao5x2AplicadoMsg] = useState(false);
+
+  // Dados Bancários & Pagamento (exclusivo Administradora / Diretor)
+  const [bancoNome, setBancoNome] = useState('');
+  const [bancoAgencia, setBancoAgencia] = useState('');
+  const [bancoConta, setBancoConta] = useState('');
+  const [bancoTipoConta, setBancoTipoConta] = useState<TipoContaBancaria>('');
+  const [chavePix, setChavePix] = useState('');
+
+  // Documentos Digitalizados do Colaborador (exclusivo Administradora / Diretor)
+  const [documentosAnexos, setDocumentosAnexos] = useState<DocumentoAnexoColaborador[]>([]);
+  const [docCategoria, setDocCategoria] = useState<CategoriaDocumentoColaborador>('RG / CNH');
+  const [docNomePersonalizado, setDocNomePersonalizado] = useState('');
+  const [processandoDoc, setProcessandoDoc] = useState(false);
+  const [erroDoc, setErroDoc] = useState('');
+  const docInputRef = useRef<HTMLInputElement | null>(null);
+  const [docVisualizando, setDocVisualizando] = useState<DocumentoAnexoColaborador | null>(null);
+
   const [erro, setErro] = useState('');
+
+  useEffect(() => {
+    if (!docVisualizando) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDocVisualizando(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [docVisualizando]);
 
   const gradeFromJornadaTemplate = (j?: JornadaTemplate): GradeSemanal => {
     if (!j) return cloneGradeSemanal(DEFAULT_GRADE_SEMANAL);
@@ -138,6 +196,15 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
     setFotoUrl('');
     setErroFoto('');
     setReplicadoMsg(false);
+    setBancoNome('');
+    setBancoAgencia('');
+    setBancoConta('');
+    setBancoTipoConta('');
+    setChavePix('');
+    setDocumentosAnexos([]);
+    setDocCategoria('RG / CNH');
+    setDocNomePersonalizado('');
+    setErroDoc('');
     setErro('');
     setFormAberto(true);
   };
@@ -171,6 +238,15 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
     setFotoUrl(c.fotoUrl || '');
     setErroFoto('');
     setReplicadoMsg(false);
+    setBancoNome(c.bancoNome || '');
+    setBancoAgencia(c.bancoAgencia || '');
+    setBancoConta(c.bancoConta || '');
+    setBancoTipoConta(c.bancoTipoConta || '');
+    setChavePix(c.chavePix || '');
+    setDocumentosAnexos(Array.isArray(c.documentosAnexos) ? [...c.documentosAnexos] : []);
+    setDocCategoria('RG / CNH');
+    setDocNomePersonalizado('');
+    setErroDoc('');
     setErro('');
     setFormAberto(true);
   };
@@ -190,6 +266,59 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
       setErroFoto(err instanceof Error ? err.message : 'Erro ao processar foto.');
     } finally {
       setProcessandoFoto(false);
+    }
+  };
+
+  const handleSelecionarDocumentoColaborador = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setErroDoc('');
+    setProcessandoDoc(true);
+    try {
+      const ehImagem = file.type.startsWith('image/');
+      const ehPdf =
+        file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+      let arquivoUrl = '';
+      let tipoArquivo = file.type || '';
+
+      if (ehImagem) {
+        arquivoUrl = await compressDocumentImageToBase64(file, 1000, 0.75);
+        tipoArquivo = 'image/jpeg';
+      } else if (ehPdf) {
+        arquivoUrl = await readDocumentPdfToBase64(file, 2 * 1024 * 1024);
+        tipoArquivo = 'application/pdf';
+      } else {
+        throw new Error('Formato não suportado. Envie uma imagem (JPG, PNG, WebP) ou PDF até 2 MB.');
+      }
+
+      const nomeDocFinal = docNomePersonalizado.trim() || file.name || docCategoria;
+      const novoDoc: DocumentoAnexoColaborador = {
+        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        nome_documento: nomeDocFinal,
+        categoria: docCategoria,
+        data_upload: new Date().toISOString(),
+        arquivo_url: arquivoUrl,
+        tipo_arquivo: tipoArquivo,
+      };
+
+      setDocumentosAnexos((prev) => [novoDoc, ...prev]);
+      setDocNomePersonalizado('');
+    } catch (err) {
+      setErroDoc(err instanceof Error ? err.message : 'Erro ao anexar documento.');
+    } finally {
+      setProcessandoDoc(false);
+    }
+  };
+
+  const handleRemoverDocumento = (docId: string) => {
+    setDocumentosAnexos((prev) => prev.filter((d) => d.id !== docId));
+    if (docVisualizando?.id === docId) {
+      setDocVisualizando(null);
     }
   };
 
@@ -288,6 +417,12 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
       jornadaId: jornadaDerivada,
       gradeSemanal: cloneGradeSemanal(gradeSemanal),
       fotoUrl: fotoUrl.trim() ? fotoUrl : undefined,
+      bancoNome: isGestor ? bancoNome.trim() : existente?.bancoNome,
+      bancoAgencia: isGestor ? bancoAgencia.trim() : existente?.bancoAgencia,
+      bancoConta: isGestor ? bancoConta.trim() : existente?.bancoConta,
+      bancoTipoConta: isGestor ? bancoTipoConta : existente?.bancoTipoConta,
+      chavePix: isGestor ? chavePix.trim() : existente?.chavePix,
+      documentosAnexos: isGestor ? documentosAnexos : existente?.documentosAnexos,
       biometriaCredentialId: existente?.biometriaCredentialId,
       biometriaDispositivo: existente?.biometriaDispositivo,
       biometriaAtivadaEm: existente?.biometriaAtivadaEm,
@@ -760,6 +895,246 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
               </div>
             </div>
 
+            {/* Secção 1 (Exclusiva Administradora e Diretor): Dados Bancários & Pagamento */}
+            {isGestor && (
+              <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Landmark className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+                    <span className="font-bold text-xs truncate">
+                      Dados Bancários &amp; Pagamento
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-zinc-500 dark:text-zinc-400 shrink-0">
+                    Exclusivo Gestão
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-zinc-500 mb-0.5">Banco</label>
+                    <input
+                      type="text"
+                      list="hellcife-bancos-lista"
+                      value={bancoNome}
+                      onChange={(e) => setBancoNome(e.target.value)}
+                      placeholder="Ex.: Nubank, Itaú, Bradesco, Inter..."
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900"
+                    />
+                    <datalist id="hellcife-bancos-lista">
+                      {BANCOS_COMUNS.map((b) => (
+                        <option key={b} value={b} />
+                      ))}
+                    </datalist>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] text-zinc-500 mb-0.5">Tipo de Conta</label>
+                    <select
+                      value={bancoTipoConta}
+                      onChange={(e) => setBancoTipoConta(e.target.value as TipoContaBancaria)}
+                      className="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900"
+                    >
+                      <option value="">Selecionar tipo de conta...</option>
+                      <option value="Conta Corrente">Conta Corrente</option>
+                      <option value="Conta Poupança">Conta Poupança</option>
+                      <option value="Conta Salário">Conta Salário</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] text-zinc-500 mb-0.5">Agência</label>
+                    <input
+                      type="text"
+                      value={bancoAgencia}
+                      onChange={(e) => setBancoAgencia(e.target.value)}
+                      placeholder="Ex.: 0001"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-zinc-500 mb-0.5">
+                      Número da Conta com Dígito
+                    </label>
+                    <input
+                      type="text"
+                      value={bancoConta}
+                      onChange={(e) => setBancoConta(e.target.value)}
+                      placeholder="Ex.: 123456-7"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-zinc-500 mb-0.5">
+                    Chave Pix (CPF, E-mail, Telemóvel ou Aleatória)
+                  </label>
+                  <input
+                    type="text"
+                    value={chavePix}
+                    onChange={(e) => setChavePix(e.target.value)}
+                    placeholder="Informe a chave Pix para pagamentos"
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 font-mono"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Secção 2 (Exclusiva Administradora e Diretor): Documentos Digitalizados do Colaborador */}
+            {isGestor && (
+              <div className="pt-3 border-t border-zinc-200 dark:border-zinc-800 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <FolderOpen className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+                    <span className="font-bold text-xs truncate">
+                      Documentos Digitalizados do Colaborador
+                    </span>
+                  </div>
+                  <span className="font-mono tabular-nums text-[10px] font-bold text-zinc-500 dark:text-zinc-400 shrink-0">
+                    {documentosAnexos.length}{' '}
+                    {documentosAnexos.length === 1 ? 'ficheiro' : 'ficheiros'}
+                  </span>
+                </div>
+
+                <div className="p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-900/70 border border-zinc-200 dark:border-zinc-800 space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[10px] text-zinc-500 mb-0.5">
+                        Categoria do Documento
+                      </label>
+                      <select
+                        value={docCategoria}
+                        onChange={(e) =>
+                          setDocCategoria(e.target.value as CategoriaDocumentoColaborador)
+                        }
+                        className="w-full px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                      >
+                        {CATEGORIAS_DOCUMENTO_COLABORADOR.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[10px] text-zinc-500 mb-0.5">
+                        Nome do Documento (opcional)
+                      </label>
+                      <input
+                        type="text"
+                        value={docNomePersonalizado}
+                        onChange={(e) => setDocNomePersonalizado(e.target.value)}
+                        placeholder="Ex.: CNH Frente e Verso"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs"
+                      />
+                    </div>
+                  </div>
+
+                  <input
+                    ref={docInputRef}
+                    type="file"
+                    accept="image/*,.pdf"
+                    onChange={handleSelecionarDocumentoColaborador}
+                    className="hidden"
+                  />
+
+                  <button
+                    type="button"
+                    disabled={processandoDoc}
+                    onClick={() => docInputRef.current?.click()}
+                    className="w-full py-2 px-3 rounded-lg border border-dashed border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 hover:border-[#DC2626] hover:text-[#DC2626] text-xs font-semibold text-zinc-700 dark:text-zinc-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 transition-colors"
+                  >
+                    {processandoDoc ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0 text-[#DC2626]" />
+                    ) : (
+                      <Upload className="w-3.5 h-3.5 shrink-0 text-[#DC2626]" />
+                    )}
+                    <span>
+                      {processandoDoc
+                        ? 'A processar e comprimir ficheiro...'
+                        : 'Anexar Imagem ou PDF (Imagens máx. 1000px · PDF até 2 MB)'}
+                    </span>
+                  </button>
+
+                  {erroDoc && (
+                    <div className="text-[11px] font-medium text-[#DC2626]">{erroDoc}</div>
+                  )}
+                </div>
+
+                {documentosAnexos.length === 0 ? (
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    Nenhum documento digitalizado anexado ainda.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50">
+                    {documentosAnexos.map((doc) => {
+                      const ehPdf =
+                        doc.tipo_arquivo === 'application/pdf' ||
+                        doc.arquivo_url.startsWith('data:application/pdf');
+                      return (
+                        <div
+                          key={doc.id}
+                          className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            {ehPdf ? (
+                              <div className="w-10 h-10 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex items-center justify-center text-[#DC2626] shrink-0">
+                                <FileText className="w-4 h-4" />
+                              </div>
+                            ) : (
+                              <img
+                                src={doc.arquivo_url}
+                                alt={doc.nome_documento}
+                                referrerPolicy="no-referrer"
+                                className="w-10 h-10 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700 shrink-0 bg-white"
+                              />
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold text-[#111827] dark:text-zinc-100 truncate">
+                                {doc.nome_documento}
+                              </div>
+                              <div className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate">
+                                <span className="font-semibold text-[#111827] dark:text-zinc-300">
+                                  {doc.categoria}
+                                </span>{' '}
+                                · {ehPdf ? 'PDF' : 'Imagem JPEG'} ·{' '}
+                                <span className="font-mono tabular-nums">
+                                  {formatDateBR(doc.data_upload.slice(0, 10))}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setDocVisualizando(doc)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 hover:border-[#DC2626] hover:text-[#DC2626] text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 cursor-pointer transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5 shrink-0" />
+                              <span>Visualizar / Baixar</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoverDocumento(doc.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/70 hover:bg-[#DC2626] hover:text-white text-[11px] font-semibold text-[#DC2626] dark:text-red-300 cursor-pointer transition-colors"
+                              title="Excluir Documento"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                              <span>Excluir</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-2 pt-1">
               <button
                 type="button"
@@ -778,6 +1153,69 @@ export const ColaboradoresCrudView: React.FC<ColaboradoresCrudProps> = ({
           </form>
         )}
       </section>
+
+      {/* Modal Limpo de Visualização / Download do Documento */}
+      {docVisualizando && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex flex-col p-3 md:p-6 no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-label={docVisualizando.nome_documento}
+          onClick={() => setDocVisualizando(null)}
+        >
+          <div
+            className="w-full max-w-4xl mx-auto flex items-center justify-between gap-3 pb-3 text-white shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">{docVisualizando.nome_documento}</div>
+              <div className="text-[11px] text-zinc-400 truncate">
+                {docVisualizando.categoria} · Enviado em{' '}
+                {formatDateBR(docVisualizando.data_upload.slice(0, 10))}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={docVisualizando.arquivo_url}
+                download={docVisualizando.nome_documento}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#474A51] hover:bg-zinc-600 text-white text-xs font-semibold transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>Baixar</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setDocVisualizando(null)}
+                className="p-2 rounded-lg bg-zinc-900 hover:bg-[#DC2626] text-white transition-colors cursor-pointer"
+                aria-label="Fechar visualização"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex-1 min-h-0 w-full max-w-4xl mx-auto rounded-xl bg-[#09090B] border border-zinc-800 overflow-hidden flex items-center justify-center p-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {docVisualizando.tipo_arquivo === 'application/pdf' ||
+            docVisualizando.arquivo_url.startsWith('data:application/pdf') ? (
+              <iframe
+                src={docVisualizando.arquivo_url}
+                title={docVisualizando.nome_documento}
+                className="w-full h-full rounded-lg bg-white"
+              />
+            ) : (
+              <img
+                src={docVisualizando.arquivo_url}
+                alt={docVisualizando.nome_documento}
+                referrerPolicy="no-referrer"
+                className="max-w-full max-h-full object-contain rounded-lg select-none"
+              />
+            )}
+          </div>
+        </div>
+      )}
 
       <section className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 md:p-4 shadow-sm border border-zinc-200/80 dark:border-zinc-800">
         <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 mb-2">

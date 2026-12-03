@@ -5,6 +5,7 @@ import {
   Colaborador,
   ConfiguracaoEmpresa,
   DadosEmpresaUnidade,
+  DocumentoAnexoColaborador,
   FechamentoMensal,
   Feriado,
   FeriasProgramacao,
@@ -17,6 +18,7 @@ import {
   RubricaHoleriteItem,
   StatusAtestado,
   StatusFerias,
+  TipoContaBancaria,
   Unidade,
   cloneGradeSemanal,
 } from '../types/rh';
@@ -93,6 +95,36 @@ function parseGradeSemanal(raw: unknown): GradeSemanal | undefined {
   return undefined;
 }
 
+function normTipoConta(v: unknown): TipoContaBancaria {
+  if (v === 'Conta Corrente' || v === 'Conta Poupança' || v === 'Conta Salário') {
+    return v;
+  }
+  return '';
+}
+
+function parseDocumentosAnexos(raw: unknown): DocumentoAnexoColaborador[] {
+  let list: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item): item is Record<string, any> => Boolean(item && typeof item === 'object'))
+    .map((item) => ({
+      id: String(item.id || `doc-${Date.now()}`),
+      nome_documento: String(item.nome_documento || 'Documento'),
+      categoria: (item.categoria || 'Outros') as DocumentoAnexoColaborador['categoria'],
+      data_upload: String(item.data_upload || ''),
+      arquivo_url: String(item.arquivo_url || ''),
+      tipo_arquivo: String(item.tipo_arquivo || ''),
+    }))
+    .filter((doc) => Boolean(doc.arquivo_url));
+}
+
 function rowToColaborador(r: Record<string, any>): Colaborador {
   return {
     id: String(r.id),
@@ -114,6 +146,12 @@ function rowToColaborador(r: Record<string, any>): Colaborador {
     biometriaDispositivo: r.biometria_dispositivo ? String(r.biometria_dispositivo) : undefined,
     biometriaAtivadaEm: r.biometria_ativada_em ? String(r.biometria_ativada_em) : undefined,
     fotoUrl: r.foto_url ? String(r.foto_url) : undefined,
+    bancoNome: r.banco_nome ? String(r.banco_nome) : '',
+    bancoAgencia: r.banco_agencia ? String(r.banco_agencia) : '',
+    bancoConta: r.banco_conta ? String(r.banco_conta) : '',
+    bancoTipoConta: normTipoConta(r.banco_tipo_conta),
+    chavePix: r.chave_pix ? String(r.chave_pix) : '',
+    documentosAnexos: parseDocumentosAnexos(r.documentos_anexos),
     ativo: Boolean(r.ativo ?? true),
     criadoEm: String(r.criado_em || new Date().toISOString()),
   };
@@ -140,6 +178,12 @@ function colaboradorToRow(c: Colaborador) {
     biometria_dispositivo: c.biometriaDispositivo ?? null,
     biometria_ativada_em: c.biometriaAtivadaEm ?? null,
     foto_url: c.fotoUrl ?? null,
+    banco_nome: c.bancoNome?.trim() || '',
+    banco_agencia: c.bancoAgencia?.trim() || '',
+    banco_conta: c.bancoConta?.trim() || '',
+    banco_tipo_conta: c.bancoTipoConta || '',
+    chave_pix: c.chavePix?.trim() || '',
+    documentos_anexos: Array.isArray(c.documentosAnexos) ? c.documentosAnexos : [],
     ativo: c.ativo,
     criado_em: c.criadoEm,
   };
