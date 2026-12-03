@@ -26,6 +26,10 @@ import {
   subscribeCloudRealtime,
 } from './services/supabaseSync';
 import { syncOfficialRecifeOffset } from './services/serverTime';
+import {
+  dispararAlertaAviso,
+  registrarDesbloqueioAudioGlobal,
+} from './utils/avisoAudio';
 import { LoginScreen } from './components/LoginScreen';
 import { DesktopSidebar, SidebarMenu } from './components/SidebarMenu';
 import { OfflineIndicator } from './components/OfflineIndicator';
@@ -158,6 +162,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    return registrarDesbloqueioAudioGlobal();
+  }, []);
+
+  useEffect(() => {
     void syncOfficialRecifeOffset(true);
     void sincronizarNuvem(true);
     let lastSyncTrigger = 0;
@@ -168,9 +176,26 @@ export default function App() {
       void sincronizarNuvem(false);
     };
 
-    const unsub = subscribeCloudRealtime(() => {
-      void sincronizarNuvem(false);
-    });
+    const unsub = subscribeCloudRealtime(
+      () => {
+        void sincronizarNuvem(false);
+      },
+      (novoAviso) => {
+        setAvisos((prev) =>
+          prev.some((item) => item.id === novoAviso.id) ? prev : [novoAviso, ...prev]
+        );
+        const colab = colaboradorAtualRef.current;
+        if (
+          colab &&
+          isAvisoNaoLido(novoAviso, colab) &&
+          !avisosDisparadosModalRef.current.has(novoAviso.id)
+        ) {
+          avisosDisparadosModalRef.current.add(novoAviso.id);
+          setAvisoModalId(novoAviso.id);
+          dispararAlertaAviso(novoAviso.id);
+        }
+      }
+    );
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
         dispararSync();
@@ -202,6 +227,11 @@ export default function App() {
     if (!session) return null;
     return colaboradores.find((c) => c.id === session.colaboradorId && c.ativo) || null;
   }, [session, colaboradores]);
+
+  const colaboradorAtualRef = useRef<Colaborador | null>(null);
+  useEffect(() => {
+    colaboradorAtualRef.current = colaboradorAtual;
+  }, [colaboradorAtual]);
 
   useEffect(() => {
     if (!carregandoInicial && session && !colaboradorAtual) {

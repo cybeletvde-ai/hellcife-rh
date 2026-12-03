@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { BellRing, CheckCircle2, Clock, Loader2, User, X } from 'lucide-react';
+import { BellRing, CheckCircle2, Clock, Loader2, User, Volume2, X } from 'lucide-react';
 import { AvisoEmpresa } from '../types/rh';
+import { dispararAlertaAviso, tocarSomAviso, vibrarAviso } from '../utils/avisoAudio';
 
 interface AvisoAlertaModalProps {
   aviso: AvisoEmpresa | null;
@@ -35,6 +36,9 @@ export const AvisoAlertaModal: React.FC<AvisoAlertaModalProps> = ({
 
   useEffect(() => {
     setConfirmando(false);
+    if (aviso?.id) {
+      dispararAlertaAviso(aviso.id);
+    }
   }, [aviso?.id]);
 
   useEffect(() => {
@@ -132,24 +136,40 @@ export const AvisoAlertaModal: React.FC<AvisoAlertaModalProps> = ({
             {aviso.mensagem}
           </div>
 
-          <button
-            type="button"
-            disabled={confirmando}
-            onClick={handleConfirmar}
-            className="w-full py-3 px-4 rounded-xl bg-[#DC2626] hover:bg-red-700 active:scale-[0.99] text-white text-xs sm:text-sm font-extrabold tracking-wide shadow-lg shadow-red-600/25 flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-60"
-          >
-            {confirmando ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                <span>REGISTRANDO CONFIRMAÇÃO...</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>LI E ESTOU CIENTE</span>
-              </>
-            )}
-          </button>
+          <div className="flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={confirmando}
+              onClick={handleConfirmar}
+              className="w-full py-3 px-4 rounded-xl bg-[#DC2626] hover:bg-red-700 active:scale-[0.99] text-white text-xs sm:text-sm font-extrabold tracking-wide shadow-lg shadow-red-600/25 flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-60"
+            >
+              {confirmando ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                  <span>REGISTRANDO CONFIRMAÇÃO...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>LI E ESTOU CIENTE</span>
+                </>
+              )}
+            </button>
+
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={() => {
+                  vibrarAviso();
+                  void tocarSomAviso();
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 hover:border-[#DC2626] text-[11px] font-semibold text-[#474A51] dark:text-zinc-300 hover:text-[#DC2626] transition-colors cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5 shrink-0" />
+                <span>🔔 Ouvir toque</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

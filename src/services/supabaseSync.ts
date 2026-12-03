@@ -1289,7 +1289,10 @@ export const cloudSync = {
 // Assinatura Realtime (Sincronização automática entre dispositivos)
 // ============================================================================
 
-export function subscribeCloudRealtime(onRemoteChange: () => void): () => void {
+export function subscribeCloudRealtime(
+  onRemoteChange: () => void,
+  onNovoAvisoRealtime?: (aviso: AvisoEmpresa) => void
+): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   const triggerDebounced = () => {
     if (timer) clearTimeout(timer);
@@ -1333,7 +1336,21 @@ export function subscribeCloudRealtime(onRemoteChange: () => void): () => void {
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'avisos_empresa' },
-      triggerDebounced
+      (payload) => {
+        if (
+          payload.eventType === 'INSERT' &&
+          payload.new &&
+          typeof payload.new === 'object' &&
+          onNovoAvisoRealtime
+        ) {
+          try {
+            onNovoAvisoRealtime(rowToAviso(payload.new as Record<string, any>));
+          } catch {
+            // Fallback silencioso pela sincronização padrão
+          }
+        }
+        triggerDebounced();
+      }
     )
     .on(
       'postgres_changes',
