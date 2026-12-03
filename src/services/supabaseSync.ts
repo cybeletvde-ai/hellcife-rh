@@ -908,6 +908,31 @@ export const cloudSync = {
     throwIfError(error, 'Erro ao atualizar foto de perfil do colaborador');
   },
 
+  async fetchColaboradorBancarioEDocumentos(id: string): Promise<{
+    bancoNome: string;
+    bancoAgencia: string;
+    bancoConta: string;
+    bancoTipoConta: TipoContaBancaria;
+    chavePix: string;
+    documentosAnexos: DocumentoAnexoColaborador[];
+  } | null> {
+    const { data, error } = await supabase
+      .from('colaboradores')
+      .select('id, banco_nome, banco_agencia, banco_conta, banco_tipo_conta, chave_pix, documentos_anexos')
+      .eq('id', id)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return {
+      bancoNome: data.banco_nome ? String(data.banco_nome) : '',
+      bancoAgencia: data.banco_agencia ? String(data.banco_agencia) : '',
+      bancoConta: data.banco_conta ? String(data.banco_conta) : '',
+      bancoTipoConta: normTipoConta(data.banco_tipo_conta),
+      chavePix: data.chave_pix ? String(data.chave_pix) : '',
+      documentosAnexos: parseDocumentosAnexos(data.documentos_anexos),
+    };
+  },
+
   async insertPonto(reg: RegistroPonto): Promise<RegistroPonto> {
     const row = pontoToRow(reg);
     let { data, error } = await supabase

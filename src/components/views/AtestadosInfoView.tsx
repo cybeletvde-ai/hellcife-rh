@@ -1,9 +1,36 @@
-import React, { useRef, useState } from 'react';
-import { Camera, Info, Loader2, Megaphone, Paperclip, Plus, Trash2, Upload } from 'lucide-react';
-import { Atestado, AvisoEmpresa, Colaborador, Unidade, temPermissaoGestao } from '../../types/rh';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  Check,
+  Copy,
+  Download,
+  Eye,
+  FileText,
+  FolderArchive,
+  Info,
+  Landmark,
+  Loader2,
+  Lock,
+  Megaphone,
+  Paperclip,
+  Plus,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
+import {
+  Atestado,
+  AvisoEmpresa,
+  Colaborador,
+  DocumentoAnexoColaborador,
+  TipoContaBancaria,
+  Unidade,
+  temPermissaoGestao,
+} from '../../types/rh';
 import { formatBRL, formatDateBR, getTodayStr } from '../../utils/cltCalculations';
 import { ColaboradorAvatar } from '../ColaboradorAvatar';
 import { compressProfilePhotoToBase64 } from '../../utils/imageCompression';
+import { cloudSync } from '../../services/supabaseSync';
 
 interface AtestadosViewProps {
   colaborador: Colaborador;
@@ -251,9 +278,95 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
   const [salvandoFoto, setSalvandoFoto] = useState(false);
   const [erroFoto, setErroFoto] = useState('');
   const [sucessoFoto, setSucessoFoto] = useState('');
+  const [pixCopiado, setPixCopiado] = useState(false);
+  const [docVisualizando, setDocVisualizando] = useState<DocumentoAnexoColaborador | null>(null);
+  const [dadosSupabase, setDadosSupabase] = useState<{
+    bancoNome: string;
+    bancoAgencia: string;
+    bancoConta: string;
+    bancoTipoConta: TipoContaBancaria;
+    chavePix: string;
+    documentosAnexos: DocumentoAnexoColaborador[];
+  }>({
+    bancoNome: colaborador.bancoNome || '',
+    bancoAgencia: colaborador.bancoAgencia || '',
+    bancoConta: colaborador.bancoConta || '',
+    bancoTipoConta: colaborador.bancoTipoConta || '',
+    chavePix: colaborador.chavePix || '',
+    documentosAnexos: colaborador.documentosAnexos || [],
+  });
   const fotoInputRef = useRef<HTMLInputElement | null>(null);
 
   const isGestor = temPermissaoGestao(colaborador.funcao);
+
+  // Mantém sincronizado com alterações em tempo real vindas do prop e confirma leitura direta do próprio colaborador no Supabase
+  useEffect(() => {
+    setDadosSupabase({
+      bancoNome: colaborador.bancoNome || '',
+      bancoAgencia: colaborador.bancoAgencia || '',
+      bancoConta: colaborador.bancoConta || '',
+      bancoTipoConta: colaborador.bancoTipoConta || '',
+      chavePix: colaborador.chavePix || '',
+      documentosAnexos: colaborador.documentosAnexos || [],
+    });
+  }, [
+    colaborador.id,
+    colaborador.bancoNome,
+    colaborador.bancoAgencia,
+    colaborador.bancoConta,
+    colaborador.bancoTipoConta,
+    colaborador.chavePix,
+    colaborador.documentosAnexos,
+  ]);
+
+  useEffect(() => {
+    let ativo = true;
+    cloudSync
+      .fetchColaboradorBancarioEDocumentos(colaborador.id)
+      .then((res) => {
+        if (!ativo || !res) return;
+        setDadosSupabase(res);
+      })
+      .catch(() => {
+        // Mantém fallback silencioso com os dados já sincronizados na sessão
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [colaborador.id]);
+
+  useEffect(() => {
+    if (!docVisualizando) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDocVisualizando(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [docVisualizando]);
+
+  const handleCopiarPix = async () => {
+    const chave = dadosSupabase.chavePix.trim();
+    if (!chave) return;
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(chave);
+      } else {
+        const area = document.createElement('textarea');
+        area.value = chave;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        document.execCommand('copy');
+        document.body.removeChild(area);
+      }
+      setPixCopiado(true);
+      setTimeout(() => setPixCopiado(false), 2200);
+    } catch {
+      setPixCopiado(false);
+    }
+  };
 
   const handleSelecionarFotoPerfil = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -445,6 +558,157 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
         </div>
       </section>
 
+      {/* Cartão "Meus Dados Bancários & Pix" (Somente Leitura) */}
+      <section className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 shadow-sm border border-zinc-200/80 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <Landmark className="w-4 h-4 text-[#DC2626] shrink-0" />
+            <h2 className="text-sm font-bold truncate">Meus Dados Bancários & Pix</h2>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 text-[10px] font-semibold text-[#474A51] dark:text-zinc-300 shrink-0">
+            <Lock className="w-3 h-3 shrink-0" />
+            <span>Somente leitura</span>
+          </span>
+        </div>
+
+        <div className="divide-y divide-zinc-100 dark:divide-zinc-800 text-xs">
+          <div className="py-1.5 flex justify-between gap-2">
+            <span className="text-zinc-500 dark:text-zinc-400">Banco</span>
+            <span className="font-semibold text-right select-none">
+              {dadosSupabase.bancoNome || 'Não informado'}
+            </span>
+          </div>
+          <div className="py-1.5 flex justify-between gap-2">
+            <span className="text-zinc-500 dark:text-zinc-400">Agência</span>
+            <span className="font-mono tabular-nums text-right select-none">
+              {dadosSupabase.bancoAgencia || 'Não informado'}
+            </span>
+          </div>
+          <div className="py-1.5 flex justify-between gap-2">
+            <span className="text-zinc-500 dark:text-zinc-400">Conta</span>
+            <span className="font-mono tabular-nums text-right select-none">
+              {dadosSupabase.bancoConta || 'Não informado'}
+            </span>
+          </div>
+          <div className="py-1.5 flex justify-between gap-2">
+            <span className="text-zinc-500 dark:text-zinc-400">Tipo de Conta</span>
+            <span className="font-medium text-right select-none">
+              {dadosSupabase.bancoTipoConta || 'Não informado'}
+            </span>
+          </div>
+          <div className="py-2 flex items-center justify-between gap-2">
+            <span className="text-zinc-500 dark:text-zinc-400 shrink-0">Chave Pix</span>
+            <div className="flex items-center justify-end gap-2 min-w-0">
+              <span className="font-mono text-right truncate max-w-[180px] sm:max-w-[260px]">
+                {dadosSupabase.chavePix || 'Não informada'}
+              </span>
+              {dadosSupabase.chavePix && (
+                <button
+                  type="button"
+                  onClick={handleCopiarPix}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors shrink-0 ${
+                    pixCopiado
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-zinc-50 dark:bg-zinc-900 border-zinc-200 dark:border-zinc-700 hover:border-[#DC2626] hover:text-[#DC2626] text-[#474A51] dark:text-zinc-200'
+                  }`}
+                  title="Copiar Chave Pix"
+                >
+                  {pixCopiado ? (
+                    <>
+                      <Check className="w-3 h-3 shrink-0" />
+                      <span>Copiado</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3 shrink-0" />
+                      <span>Copiar</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <p className="mt-2.5 pt-2 border-t border-zinc-100 dark:border-zinc-800 text-[11px] text-zinc-500 dark:text-zinc-400">
+          Caso precise atualizar sua conta bancária ou Chave Pix, solicite ao RH.
+        </p>
+      </section>
+
+      {/* Cartão "Meus Documentos Arquivados" */}
+      <section className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 shadow-sm border border-zinc-200/80 dark:border-zinc-800">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <FolderArchive className="w-4 h-4 text-[#DC2626] shrink-0" />
+            <h2 className="text-sm font-bold truncate">Meus Documentos Arquivados</h2>
+          </div>
+          {dadosSupabase.documentosAnexos.length > 0 && (
+            <span className="text-[11px] font-mono font-semibold text-zinc-500 dark:text-zinc-400 shrink-0">
+              {dadosSupabase.documentosAnexos.length}{' '}
+              {dadosSupabase.documentosAnexos.length === 1 ? 'ficheiro' : 'ficheiros'}
+            </span>
+          )}
+        </div>
+
+        {dadosSupabase.documentosAnexos.length === 0 ? (
+          <p className="text-xs text-zinc-500 dark:text-zinc-400 py-1.5">
+            Nenhum documento anexado pelo RH até o momento.
+          </p>
+        ) : (
+          <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-900/50">
+            {dadosSupabase.documentosAnexos.map((doc) => {
+              const ehPdf =
+                doc.tipo_arquivo === 'application/pdf' ||
+                doc.arquivo_url.startsWith('data:application/pdf');
+              return (
+                <div
+                  key={doc.id}
+                  className="p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {ehPdf ? (
+                      <div className="w-10 h-10 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex items-center justify-center text-[#DC2626] shrink-0">
+                        <FileText className="w-4 h-4" />
+                      </div>
+                    ) : (
+                      <img
+                        src={doc.arquivo_url}
+                        alt={doc.nome_documento}
+                        referrerPolicy="no-referrer"
+                        className="w-10 h-10 rounded-lg object-cover border border-zinc-200 dark:border-zinc-700 shrink-0 bg-white"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-[#111827] dark:text-zinc-100 truncate">
+                        {doc.nome_documento}
+                      </div>
+                      <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                        <span className="font-semibold text-[#474A51] dark:text-zinc-300">
+                          {doc.categoria}
+                        </span>{' '}
+                        · Enviado em{' '}
+                        <span className="font-mono tabular-nums">
+                          {doc.data_upload ? formatDateBR(doc.data_upload.slice(0, 10)) : '—'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setDocVisualizando(doc)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-700 hover:border-[#DC2626] hover:text-[#DC2626] text-[11px] font-semibold text-[#111827] dark:text-zinc-200 cursor-pointer transition-colors shrink-0"
+                  >
+                    <Eye className="w-3.5 h-3.5 shrink-0" />
+                    <span>Visualizar / Baixar</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
       <section className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 shadow-sm border border-zinc-200/80 dark:border-zinc-800">
         <div className="flex items-center justify-between gap-2 mb-2">
           <div className="flex items-center gap-2">
@@ -508,6 +772,71 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
           </div>
         )}
       </section>
+
+      {/* Modal Limpo de Visualização / Download do Documento do Colaborador */}
+      {docVisualizando && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex flex-col p-3 md:p-6 no-print"
+          role="dialog"
+          aria-modal="true"
+          aria-label={docVisualizando.nome_documento}
+          onClick={() => setDocVisualizando(null)}
+        >
+          <div
+            className="w-full max-w-4xl mx-auto flex items-center justify-between gap-3 pb-3 text-white shrink-0"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="min-w-0">
+              <div className="text-sm font-bold truncate">{docVisualizando.nome_documento}</div>
+              <div className="text-[11px] text-zinc-400 truncate">
+                {docVisualizando.categoria} · Enviado em{' '}
+                {docVisualizando.data_upload
+                  ? formatDateBR(docVisualizando.data_upload.slice(0, 10))
+                  : '—'}
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <a
+                href={docVisualizando.arquivo_url}
+                download={docVisualizando.nome_documento}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#474A51] hover:bg-zinc-600 text-white text-xs font-semibold transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                <span>Baixar</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setDocVisualizando(null)}
+                className="p-2 rounded-lg bg-zinc-900 hover:bg-[#DC2626] text-white transition-colors cursor-pointer"
+                aria-label="Fechar visualização"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="flex-1 min-h-0 w-full max-w-4xl mx-auto rounded-xl bg-[#09090B] border border-zinc-800 overflow-hidden flex items-center justify-center p-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {docVisualizando.tipo_arquivo === 'application/pdf' ||
+            docVisualizando.arquivo_url.startsWith('data:application/pdf') ? (
+              <iframe
+                src={docVisualizando.arquivo_url}
+                title={docVisualizando.nome_documento}
+                className="w-full h-full rounded-lg bg-white"
+              />
+            ) : (
+              <img
+                src={docVisualizando.arquivo_url}
+                alt={docVisualizando.nome_documento}
+                referrerPolicy="no-referrer"
+                className="max-w-full max-h-full object-contain rounded-lg select-none"
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
