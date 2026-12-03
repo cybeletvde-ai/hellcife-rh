@@ -2,6 +2,7 @@ import {
   AjusteEscala,
   Atestado,
   AvisoEmpresa,
+  AvisoLeituraRegistro,
   Colaborador,
   ConfiguracaoEmpresa,
   DadosEmpresaUnidade,
@@ -439,6 +440,33 @@ function fechamentoId(mes: string, unidade: 'Todas' | Unidade): string {
   return `${mes}__${unidade}`;
 }
 
+function parseLidoPor(raw: unknown): AvisoLeituraRegistro[] {
+  let list: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  const seen = new Set<string>();
+  const out: AvisoLeituraRegistro[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const colaboradorId = String(rec.colaborador_id || '').trim();
+    if (!colaboradorId || seen.has(colaboradorId)) continue;
+    seen.add(colaboradorId);
+    out.push({
+      colaborador_id: colaboradorId,
+      nome: String(rec.nome || ''),
+      lido_em: String(rec.lido_em || ''),
+    });
+  }
+  return out;
+}
+
 function rowToAviso(r: Record<string, any>): AvisoEmpresa {
   return {
     id: String(r.id),
@@ -447,6 +475,7 @@ function rowToAviso(r: Record<string, any>): AvisoEmpresa {
     unidadeAlvo: r.unidade_alvo === 'Todas' ? 'Todas' : normUnidade(String(r.unidade_alvo)),
     criadoEm: String(r.criado_em),
     autorNome: String(r.autor_nome),
+    lidoPor: parseLidoPor(r.lido_por),
   };
 }
 
@@ -458,6 +487,7 @@ function avisoToRow(a: AvisoEmpresa) {
     unidade_alvo: a.unidadeAlvo,
     criado_em: a.criadoEm,
     autor_nome: a.autorNome,
+    lido_por: a.lidoPor ?? [],
   };
 }
 
@@ -1115,10 +1145,50 @@ export const cloudSync = {
   },
 
   async insertAviso(aviso: AvisoEmpresa): Promise<void> {
+    const row = avisoToRow(aviso);
+    let { error } = await supabase.from('avisos_empresa').insert(row);
+    if (error && (error.code === '42703' || error.code === 'PGRST204')) {
+      const { lido_por: _omit, ...rowSemLidoPor } = row;
+      const retry = await supabase.from('avisos_empresa').insert(rowSemLidoPor);
+      error = retry.error;
+    }
+    throwIfError(error, 'Erro ao publicar aviso');
+  },
+
+  async confirmarLeituraAviso(
+    avisoId: string,
+    leitura: AvisoLeituraRegistro
+  ): Promise<AvisoEmpresa | null> {
+    const { data: atualRow, error: fetchError } = await supabase
+      .from('avisos_empresa')
+      .select('*')
+      .eq('id', avisoId)
+      .maybeSingle();
+
+    throwIfError(fetchError, 'Erro ao consultar aviso para confirmação de leitura');
+    if (!atualRow) return null;
+
+    const existentes = parseLidoPor((atualRow as Record<string, unknown>).lido_por);
+    const jaExiste = existentes.some((item) => item.colaborador_id === leitura.colaborador_id);
+    const proximos = jaExiste ? existentes : [...existentes, leitura];
+
+    const { data: atualizado, error: updateError } = await supabase
+      .from('avisos_empresa')
+      .update({ lido_por: proximos })
+      .eq('id', avisoId)
+      .select('*')
+      .single();
+
+    throwIfError(updateError, 'Erro ao registrar confirmação de leitura do aviso');
+    return atualizado ? rowToAviso(atualizado as Record<string, any>) : null;
+  },
+
+  async deleteAviso(avisoId: string): Promise<void> {
     const { error } = await supabase
       .from('avisos_empresa')
-      .insert(avisoToRow(aviso));
-    throwIfError(error, 'Erro ao publicar aviso');
+      .delete()
+      .eq('id', avisoId);
+    throwIfError(error, 'Erro ao excluir aviso');
   },
 
   async getHoleriteConfigurado(

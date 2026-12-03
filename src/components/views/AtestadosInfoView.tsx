@@ -2,6 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
   Copy,
   Download,
   Eye,
@@ -16,6 +20,7 @@ import {
   Plus,
   Trash2,
   Upload,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -25,12 +30,15 @@ import {
   DocumentoAnexoColaborador,
   TipoContaBancaria,
   Unidade,
+  avisoAplicaAoColaborador,
+  isAvisoNaoLido,
   temPermissaoGestao,
 } from '../../types/rh';
 import { formatBRL, formatDateBR, getTodayStr } from '../../utils/cltCalculations';
 import { ColaboradorAvatar } from '../ColaboradorAvatar';
 import { compressProfilePhotoToBase64 } from '../../utils/imageCompression';
 import { cloudSync } from '../../services/supabaseSync';
+import { formatDataHoraAviso } from '../AvisoAlertaModal';
 
 interface AtestadosViewProps {
   colaborador: Colaborador;
@@ -261,20 +269,30 @@ interface InformacoesViewProps {
   colaborador: Colaborador;
   unidadeAtiva: Unidade;
   avisos: AvisoEmpresa[];
+  colaboradores?: Colaborador[];
   onAdicionarAviso: (aviso: AvisoEmpresa) => Promise<boolean>;
+  onConfirmarLeituraAviso?: (aviso: AvisoEmpresa) => Promise<boolean>;
+  onRemoverAviso?: (avisoId: string) => Promise<boolean>;
   onAtualizarFoto?: (fotoUrl: string | null) => Promise<boolean>;
 }
 
 export const InformacoesView: React.FC<InformacoesViewProps> = ({
   colaborador,
-  unidadeAtiva,
+  unidadeAtiva: _unidadeAtiva,
   avisos,
+  colaboradores = [],
   onAdicionarAviso,
+  onConfirmarLeituraAviso,
+  onRemoverAviso,
   onAtualizarFoto,
 }) => {
   const [titulo, setTitulo] = useState('');
   const [mensagem, setMensagem] = useState('');
+  const [unidadeAlvoAviso, setUnidadeAlvoAviso] = useState<'Todas' | Unidade>('Todas');
   const [mostrarForm, setMostrarForm] = useState(false);
+  const [publicandoAviso, setPublicandoAviso] = useState(false);
+  const [confirmandoAvisoId, setConfirmandoAvisoId] = useState<string | null>(null);
+  const [detalhesLeituraAbertos, setDetalhesLeituraAbertos] = useState<Record<string, boolean>>({});
   const [salvandoFoto, setSalvandoFoto] = useState(false);
   const [erroFoto, setErroFoto] = useState('');
   const [sucessoFoto, setSucessoFoto] = useState('');
@@ -409,25 +427,49 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
   };
 
   const avisosVisiveis = avisos
-    .filter((av) => av.unidadeAlvo === 'Todas' || av.unidadeAlvo === unidadeAtiva)
+    .filter((av) => (isGestor ? true : avisoAplicaAoColaborador(av, colaborador)))
     .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
 
   const handlePublicar = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!titulo.trim() || !mensagem.trim()) return;
-    const ok = await onAdicionarAviso({
-      id: `av-${Date.now()}`,
-      titulo: titulo.trim(),
-      mensagem: mensagem.trim(),
-      unidadeAlvo: 'Todas',
-      criadoEm: new Date().toISOString(),
-      autorNome: colaborador.nome,
-    });
-    if (ok) {
-      setTitulo('');
-      setMensagem('');
-      setMostrarForm(false);
+    if (!titulo.trim() || !mensagem.trim() || publicandoAviso) return;
+    setPublicandoAviso(true);
+    try {
+      const ok = await onAdicionarAviso({
+        id: `av-${Date.now()}`,
+        titulo: titulo.trim(),
+        mensagem: mensagem.trim(),
+        unidadeAlvo: unidadeAlvoAviso,
+        criadoEm: new Date().toISOString(),
+        autorNome: colaborador.nome,
+        lidoPor: [],
+      });
+      if (ok) {
+        setTitulo('');
+        setMensagem('');
+        setUnidadeAlvoAviso('Todas');
+        setMostrarForm(false);
+      }
+    } finally {
+      setPublicandoAviso(false);
     }
+  };
+
+  const handleConfirmarLeituraLocal = async (av: AvisoEmpresa) => {
+    if (!onConfirmarLeituraAviso || confirmandoAvisoId) return;
+    setConfirmandoAvisoId(av.id);
+    try {
+      await onConfirmarLeituraAviso(av);
+    } finally {
+      setConfirmandoAvisoId(null);
+    }
+  };
+
+  const toggleDetalhesLeitura = (avisoId: string) => {
+    setDetalhesLeituraAbertos((prev) => ({
+      ...prev,
+      [avisoId]: !prev[avisoId],
+    }));
   };
 
   return (
@@ -710,7 +752,7 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
       </section>
 
       <section className="bg-white dark:bg-[#1C1C20] text-[#111827] dark:text-zinc-100 rounded-xl p-3 shadow-sm border border-zinc-200/80 dark:border-zinc-800">
-        <div className="flex items-center justify-between gap-2 mb-2">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
           <div className="flex items-center gap-2">
             <Megaphone className="w-4 h-4 text-[#DC2626] shrink-0" />
             <h2 className="text-sm font-bold">Avisos da Empresa</h2>
@@ -719,37 +761,53 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
             <button
               type="button"
               onClick={() => setMostrarForm((v) => !v)}
-              className="flex items-center gap-1 text-xs font-semibold text-[#DC2626] cursor-pointer"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-xs font-semibold cursor-pointer transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Novo aviso</span>
+              <span>{mostrarForm ? 'Fechar' : 'Novo aviso'}</span>
             </button>
           )}
         </div>
 
         {mostrarForm && isGestor && (
-          <form onSubmit={handlePublicar} className="mb-3 p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2">
-            <input
-              type="text"
-              required
-              value={titulo}
-              onChange={(e) => setTitulo(e.target.value)}
-              placeholder="Título do comunicado"
-              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
-            />
+          <form
+            onSubmit={handlePublicar}
+            className="mb-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 space-y-2.5"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_170px] gap-2">
+              <input
+                type="text"
+                required
+                value={titulo}
+                onChange={(e) => setTitulo(e.target.value)}
+                placeholder="Título do comunicado"
+                className="w-full px-2.5 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:border-[#DC2626]"
+              />
+              <select
+                value={unidadeAlvoAviso}
+                onChange={(e) => setUnidadeAlvoAviso(e.target.value as 'Todas' | Unidade)}
+                className="w-full px-2.5 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:border-[#DC2626]"
+                aria-label="Unidade de destino do aviso"
+              >
+                <option value="Todas">Todas as unidades</option>
+                <option value="Recife">Somente Recife</option>
+                <option value="Jaboatão">Somente Jaboatão</option>
+              </select>
+            </div>
             <textarea
-              rows={2}
+              rows={3}
               required
               value={mensagem}
               onChange={(e) => setMensagem(e.target.value)}
               placeholder="Mensagem aos colaboradores..."
-              className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950"
+              className="w-full px-2.5 py-2 text-xs rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-950 focus:outline-none focus:border-[#DC2626]"
             />
             <button
               type="submit"
-              className="w-full py-1.5 rounded-lg bg-[#DC2626] text-white text-xs font-bold cursor-pointer"
+              disabled={publicandoAviso}
+              className="w-full py-2 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
             >
-              Publicar Aviso
+              {publicandoAviso ? 'PUBLICANDO EM TEMPO REAL...' : 'PUBLICAR AVISO'}
             </button>
           </form>
         )}
@@ -759,16 +817,208 @@ export const InformacoesView: React.FC<InformacoesViewProps> = ({
             Nenhum aviso publicado no momento.
           </p>
         ) : (
-          <div className="divide-y divide-zinc-100 dark:divide-zinc-800 space-y-2">
-            {avisosVisiveis.map((av) => (
-              <div key={av.id} className="pt-2 first:pt-0 text-xs">
-                <div className="font-bold">{av.titulo}</div>
-                <p className="text-zinc-600 dark:text-zinc-300 mt-0.5">{av.mensagem}</p>
-                <div className="text-[11px] text-zinc-400 mt-0.5">
-                  {av.autorNome} · {formatDateBR(av.criadoEm.slice(0, 10))}
-                </div>
-              </div>
-            ))}
+          <div className="space-y-2.5">
+            {avisosVisiveis.map((av) => {
+              const naoLido = isAvisoNaoLido(av, colaborador);
+              const leituras = av.lidoPor || [];
+              const minhaLeitura = leituras.find((l) => l.colaborador_id === colaborador.id);
+
+              // Dados do Painel de Ciência do RH
+              const colaboradoresAlvo = colaboradores.filter(
+                (c) => c.ativo && avisoAplicaAoColaborador(av, c)
+              );
+              const leiturasMap = new Map(leituras.map((l) => [l.colaborador_id, l]));
+              const confirmados = colaboradoresAlvo
+                .filter((c) => leiturasMap.has(c.id))
+                .map((c) => ({
+                  colaborador: c,
+                  registro: leiturasMap.get(c.id)!,
+                }));
+              const pendentes = colaboradoresAlvo.filter((c) => !leiturasMap.has(c.id));
+              const totalAlvo = colaboradoresAlvo.length;
+              const pctLeitura =
+                totalAlvo > 0 ? Math.round((confirmados.length / totalAlvo) * 100) : 0;
+              const detalhesAberto = Boolean(detalhesLeituraAbertos[av.id]);
+
+              return (
+                <article
+                  key={av.id}
+                  className={`p-3 rounded-xl border text-xs transition-colors ${
+                    naoLido
+                      ? 'border-[#DC2626] bg-red-50/40 dark:bg-red-950/15'
+                      : 'border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/60 dark:bg-zinc-900/50'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {naoLido && (
+                          <span className="px-1.5 py-0.5 rounded bg-[#DC2626] text-white text-[10px] font-bold uppercase tracking-wide">
+                            Não lido
+                          </span>
+                        )}
+                        <span className="px-1.5 py-0.5 rounded bg-zinc-200/80 dark:bg-zinc-800 text-[#474A51] dark:text-zinc-300 text-[10px] font-semibold">
+                          {av.unidadeAlvo === 'Todas' ? 'Todas as unidades' : av.unidadeAlvo}
+                        </span>
+                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono tabular-nums">
+                          {formatDataHoraAviso(av.criadoEm)}
+                        </span>
+                      </div>
+                      <h3 className="text-sm font-bold text-[#09090B] dark:text-white leading-snug">
+                        {av.titulo}
+                      </h3>
+                    </div>
+
+                    {isGestor && onRemoverAviso && (
+                      <button
+                        type="button"
+                        onClick={() => onRemoverAviso(av.id)}
+                        className="p-1.5 rounded-lg text-zinc-400 hover:text-[#DC2626] hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer shrink-0"
+                        title="Excluir comunicado"
+                        aria-label="Excluir comunicado"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="text-zinc-700 dark:text-zinc-300 mt-1.5 whitespace-pre-line leading-relaxed">
+                    {av.mensagem}
+                  </p>
+
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-200/70 dark:border-zinc-800">
+                    <span className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                      Publicado por <strong className="text-zinc-700 dark:text-zinc-200">{av.autorNome}</strong>
+                    </span>
+
+                    {naoLido && onConfirmarLeituraAviso ? (
+                      <button
+                        type="button"
+                        disabled={confirmandoAvisoId === av.id}
+                        onClick={() => handleConfirmarLeituraLocal(av)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-60 transition-colors"
+                      >
+                        {confirmandoAvisoId === av.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span>LI E ESTOU CIENTE</span>
+                      </button>
+                    ) : minhaLeitura ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          Ciente confirmado em {formatDataHoraAviso(minhaLeitura.lido_em)}
+                        </span>
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {/* Painel de Ciência para Administradora e Diretor */}
+                  {isGestor && totalAlvo > 0 && (
+                    <div className="mt-2.5 p-2.5 rounded-lg bg-white dark:bg-[#141417] border border-zinc-200/90 dark:border-zinc-800 space-y-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Users className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+                          <span className="text-[11px] font-bold text-[#111827] dark:text-zinc-100">
+                            Lido por {confirmados.length} de {totalAlvo}{' '}
+                            {totalAlvo === 1 ? 'colaborador' : 'colaboradores'}
+                          </span>
+                          <span className="text-[10px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+                            ({pctLeitura}%)
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => toggleDetalhesLeitura(av.id)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#DC2626] hover:underline cursor-pointer shrink-0"
+                        >
+                          <span>{detalhesAberto ? 'Ocultar lista' : 'Ver quem leu / pendentes'}</span>
+                          {detalhesAberto ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+
+                      <div className="w-full h-1.5 rounded-full bg-zinc-200 dark:bg-zinc-800 overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-300 ${
+                            confirmados.length === totalAlvo
+                              ? 'bg-emerald-600'
+                              : 'bg-[#DC2626]'
+                          }`}
+                          style={{ width: `${pctLeitura}%` }}
+                        />
+                      </div>
+
+                      {detalhesAberto && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1.5">
+                          <div className="p-2 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/70 dark:border-emerald-900/50 space-y-1.5">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3 shrink-0" />
+                              <span>Confirmaram leitura ({confirmados.length})</span>
+                            </div>
+                            {confirmados.length === 0 ? (
+                              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                Nenhuma confirmação ainda.
+                              </p>
+                            ) : (
+                              <ul className="space-y-1 max-h-40 overflow-y-auto">
+                                {confirmados.map(({ colaborador: c, registro }) => (
+                                  <li
+                                    key={c.id}
+                                    className="flex items-center justify-between gap-2 text-[11px]"
+                                  >
+                                    <span className="font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                                      {c.nome}
+                                    </span>
+                                    <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 shrink-0">
+                                      {formatDataHoraAviso(registro.lido_em)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+
+                          <div className="p-2 rounded-lg bg-red-50/50 dark:bg-red-950/20 border border-red-200/70 dark:border-red-900/50 space-y-1.5">
+                            <div className="text-[10px] font-bold uppercase tracking-wider text-[#DC2626] dark:text-red-400 flex items-center gap-1">
+                              <Clock className="w-3 h-3 shrink-0" />
+                              <span>Pendentes de leitura ({pendentes.length})</span>
+                            </div>
+                            {pendentes.length === 0 ? (
+                              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                                Todos os colaboradores confirmaram leitura.
+                              </p>
+                            ) : (
+                              <ul className="space-y-1 max-h-40 overflow-y-auto">
+                                {pendentes.map((c) => (
+                                  <li
+                                    key={c.id}
+                                    className="flex items-center justify-between gap-2 text-[11px]"
+                                  >
+                                    <span className="font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                                      {c.nome}
+                                    </span>
+                                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400 shrink-0">
+                                      {c.lotacao}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>

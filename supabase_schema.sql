@@ -238,8 +238,11 @@ CREATE TABLE IF NOT EXISTS public.avisos_empresa (
   mensagem TEXT NOT NULL,
   unidade_alvo TEXT NOT NULL CHECK (unidade_alvo IN ('Todas', 'Recife', 'Jaboatão')),
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  autor_nome TEXT NOT NULL
+  autor_nome TEXT NOT NULL,
+  lido_por JSONB NOT NULL DEFAULT '[]'::jsonb
 );
+
+ALTER TABLE public.avisos_empresa ADD COLUMN IF NOT EXISTS lido_por JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 -- 12. Holerites Configurados pelo RH (Recebíveis, Descontáveis e Liberação)
 CREATE TABLE IF NOT EXISTS public.holerites_configurados (

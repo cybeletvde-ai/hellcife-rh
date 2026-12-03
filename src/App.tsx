@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Menu, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Bell, Menu, X } from 'lucide-react';
 import {
   AjusteEscala,
   Atestado,
   AvisoEmpresa,
+  AvisoLeituraRegistro,
   Colaborador,
   ConfiguracaoEmpresa,
   FechamentoMensal,
@@ -15,6 +16,7 @@ import {
   RegistroPonto,
   StatusAtestado,
   Unidade,
+  isAvisoNaoLido,
   temPermissaoGestao,
 } from './types/rh';
 import { DEFAULT_CONFIG, DEFAULT_JORNADAS, storage } from './services/storage';
@@ -30,6 +32,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { BrandLogo } from './components/BrandLogo';
 import { ColaboradorAvatar } from './components/ColaboradorAvatar';
 import { SplashScreen } from './components/SplashScreen';
+import { AvisoAlertaModal } from './components/AvisoAlertaModal';
 import { MarcacoesAoVivoPanel } from './components/MarcacoesAoVivoPanel';
 import { PontoView } from './components/views/PontoView';
 import { EspelhoView } from './components/views/EspelhoView';
@@ -211,6 +214,37 @@ export default function App() {
     () => (colaboradorAtual ? temPermissaoGestao(colaboradorAtual.funcao) : false),
     [colaboradorAtual]
   );
+
+  const [avisoModalId, setAvisoModalId] = useState<string | null>(null);
+  const avisosDisparadosModalRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    avisosDisparadosModalRef.current = new Set();
+    setAvisoModalId(null);
+  }, [colaboradorAtual?.id]);
+
+  const avisosNaoLidos = useMemo(() => {
+    if (!colaboradorAtual) return [];
+    return avisos
+      .filter((av) => isAvisoNaoLido(av, colaboradorAtual))
+      .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  }, [avisos, colaboradorAtual]);
+
+  useEffect(() => {
+    if (!colaboradorAtual || carregandoInicial || splashVisivel) return;
+    const naoDisparados = avisosNaoLidos.filter(
+      (av) => !avisosDisparadosModalRef.current.has(av.id)
+    );
+    if (naoDisparados.length > 0) {
+      naoDisparados.forEach((av) => avisosDisparadosModalRef.current.add(av.id));
+      setAvisoModalId(naoDisparados[0].id);
+    }
+  }, [colaboradorAtual, carregandoInicial, splashVisivel, avisosNaoLidos]);
+
+  const avisoModalAtivo = useMemo(() => {
+    if (!avisoModalId) return null;
+    return avisosNaoLidos.find((av) => av.id === avisoModalId) || null;
+  }, [avisoModalId, avisosNaoLidos]);
 
   const navegarParaRota = (rota: MenuRoute) => {
     const rotaDestino: MenuRoute = !isGestorAtual && isRotaRestrita(rota) ? 'ponto' : rota;
@@ -575,7 +609,52 @@ export default function App() {
   const handleAdicionarAviso = async (aviso: AvisoEmpresa): Promise<boolean> => {
     const ok = await executarGravacao(() => cloudSync.insertAviso(aviso));
     if (!ok) return false;
+    avisosDisparadosModalRef.current.add(aviso.id);
     setAvisos((prev) => [aviso, ...prev]);
+    return true;
+  };
+
+  const handleConfirmarLeituraAviso = async (aviso: AvisoEmpresa): Promise<boolean> => {
+    if (!colaboradorAtual) return false;
+    const leitura: AvisoLeituraRegistro = {
+      colaborador_id: colaboradorAtual.id,
+      nome: colaboradorAtual.nome,
+      lido_em: new Date().toISOString(),
+    };
+    setErroBanco(null);
+    try {
+      const atualizado = await cloudSync.confirmarLeituraAviso(aviso.id, leitura);
+      setAvisos((prev) =>
+        prev.map((item) => {
+          if (item.id !== aviso.id) return item;
+          if (atualizado) return atualizado;
+          const existentes = item.lidoPor || [];
+          const jaExiste = existentes.some((r) => r.colaborador_id === leitura.colaborador_id);
+          return {
+            ...item,
+            lidoPor: jaExiste ? existentes : [...existentes, leitura],
+          };
+        })
+      );
+      setAvisoModalId(null);
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Erro ao registrar confirmação de leitura do aviso no Supabase.';
+      setErroBanco(msg);
+      return false;
+    }
+  };
+
+  const handleRemoverAviso = async (avisoId: string): Promise<boolean> => {
+    const ok = await executarGravacao(() => cloudSync.deleteAviso(avisoId));
+    if (!ok) return false;
+    setAvisos((prev) => prev.filter((a) => a.id !== avisoId));
+    if (avisoModalId === avisoId) {
+      setAvisoModalId(null);
+    }
     return true;
   };
 
@@ -700,6 +779,7 @@ export default function App() {
         onToggleDarkMode={() => setDarkMode((v) => !v)}
         onLogout={handleLogout}
         atestadosPendentesCount={atestadosPendentesCount}
+        avisosNaoLidosCount={avisosNaoLidos.length}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
@@ -709,10 +789,16 @@ export default function App() {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="lg:hidden p-2 -ml-1.5 rounded-lg text-zinc-200 hover:bg-zinc-800 cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
+              className="relative lg:hidden p-2 -ml-1.5 rounded-lg text-zinc-200 hover:bg-zinc-800 cursor-pointer min-h-[40px] min-w-[40px] flex items-center justify-center"
               aria-label="Abrir menu"
             >
               <Menu className="w-5 h-5" />
+              {avisosNaoLidos.length > 0 && (
+                <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-80" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#DC2626]" />
+                </span>
+              )}
             </button>
 
             <button
@@ -760,6 +846,21 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {/* Nível 2 — Faixa de Aviso Clicável no Topo */}
+        {avisosNaoLidos.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setAvisoModalId(avisosNaoLidos[0].id)}
+            className="w-full bg-[#DC2626] hover:bg-red-700 text-white border-b border-red-400/40 px-3 py-2 text-center text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors shadow-sm no-print"
+          >
+            <Bell className="w-3.5 h-3.5 shrink-0 animate-bounce" />
+            <span>
+              🔔 Você possui {avisosNaoLidos.length}{' '}
+              {avisosNaoLidos.length === 1 ? 'novo comunicado' : 'novos comunicados'} da empresa — Clique para ler
+            </span>
+          </button>
+        )}
 
         {/* Conteúdo Principal Responsivo (Telemóvel, Tablet e Computador) */}
         <main className="flex-1 w-full max-w-[430px] md:max-w-3xl lg:max-w-5xl mx-auto px-3 md:px-6 lg:px-8 py-3 md:py-5 overflow-x-hidden print-only-full">
@@ -878,7 +979,10 @@ export default function App() {
             colaborador={colaboradorAtual}
             unidadeAtiva={unidadeAtiva}
             avisos={avisos}
+            colaboradores={colaboradores}
             onAdicionarAviso={handleAdicionarAviso}
+            onConfirmarLeituraAviso={handleConfirmarLeituraAviso}
+            onRemoverAviso={isGestor ? handleRemoverAviso : undefined}
             onAtualizarFoto={(fotoUrl) =>
               handleAtualizarFotoColaborador(colaboradorAtual.id, fotoUrl)
             }
@@ -1044,6 +1148,14 @@ export default function App() {
         onToggleDarkMode={() => setDarkMode((v) => !v)}
         onLogout={handleLogout}
         atestadosPendentesCount={atestadosPendentesCount}
+        avisosNaoLidosCount={avisosNaoLidos.length}
+      />
+
+      <AvisoAlertaModal
+        aviso={avisoModalAtivo}
+        totalNaoLidos={avisosNaoLidos.length}
+        onConfirmarCiencia={handleConfirmarLeituraAviso}
+        onFecharTemporariamente={() => setAvisoModalId(null)}
       />
 
       {bannerErroSupabase}

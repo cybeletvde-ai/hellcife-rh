@@ -285,6 +285,12 @@ export interface Atestado {
   criadoEm: string;
 }
 
+export interface AvisoLeituraRegistro {
+  colaborador_id: string;
+  nome: string;
+  lido_em: string;
+}
+
 export interface AvisoEmpresa {
   id: string;
   titulo: string;
@@ -292,6 +298,26 @@ export interface AvisoEmpresa {
   unidadeAlvo: 'Todas' | Unidade;
   criadoEm: string;
   autorNome: string;
+  lidoPor?: AvisoLeituraRegistro[];
+}
+
+export function avisoAplicaAoColaborador(
+  aviso: AvisoEmpresa,
+  colaborador: Colaborador
+): boolean {
+  if (aviso.unidadeAlvo === 'Todas') return true;
+  if (colaborador.lotacao === 'Ambas') return true;
+  return aviso.unidadeAlvo === colaborador.lotacao;
+}
+
+export function isAvisoNaoLido(
+  aviso: AvisoEmpresa,
+  colaborador: Colaborador
+): boolean {
+  if (!colaborador.ativo) return false;
+  if (!avisoAplicaAoColaborador(aviso, colaborador)) return false;
+  const leituras = aviso.lidoPor || [];
+  return !leituras.some((item) => item.colaborador_id === colaborador.id);
 }
 
 export interface FechamentoMensal {
